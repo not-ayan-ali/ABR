@@ -5,11 +5,21 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Production environment variables must also be set in the
-# Netlify dashboard (Site settings > Environment variables):
-#   VITE_SUPABASE_URL  = https://<your-project-ref>.supabase.co
+# Set these in the Netlify dashboard (Site configuration > Environment variables).
+# Netlify does NOT read .env files at build time.
+#   VITE_SUPABASE_URL      = https://<your-project-ref>.supabase.co
 #   VITE_SUPABASE_ANON_KEY = <your anon key>
-# Netlify does NOT read .env files at build time — set them in the UI.
+# Do not set NODE_ENV=production: npm would then skip the build tools and the
+# build would fail.
 
-[context.production.environment]
-  NODE_ENV = "production"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Google Fonts is allowed for privacy.html. If Supabase is moved to a custom
+    # domain, add that domain to connect-src and img-src.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

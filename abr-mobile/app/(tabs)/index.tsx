@@ -1,143 +1,131 @@
-import { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, Image, Pressable, ScrollView, RefreshControl, StyleSheet, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
+import { CategoryChips } from '../../src/components/CategoryChips';
+import { Cover } from '../../src/components/Cover';
+import { EmptyState, ErrorState, LoadingState } from '../../src/components/States';
+import { fetchReadingHistory, HistoryItem } from '../../src/lib/history';
+import { urduAlign } from '../../src/lib/rtl';
 import { supabase } from '../../src/lib/supabase';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { typography } from '../../src/theme/typography';
-import { getDeviceId } from '../../src/lib/deviceId';
-import { BookOpen } from 'lucide-react-native';
+import type { Novel } from '../../src/types';
 
 export default function Home() {
-  const [novels, setNovels] = useState<any[]>([]);
-  const [continueReading, setContinueReading] = useState<any[]>([]);
+  const [novels, setNovels] = useState<Novel[]>([]);
+  const [continueReading, setContinueReading] = useState<HistoryItem[]>([]);
+  const [category, setCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
   const { theme } = useTheme();
   const router = useRouter();
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
-      const deviceId = await getDeviceId();
-
-      // Fetch published novels
-      const { data: novelsData } = await supabase
-        .from('novels')
-        .select('*')
-        .eq('status', 'published')
-        .order('created_at', { ascending: false });
-      if (novelsData) setNovels(novelsData);
-
-      // Fetch continue reading items
-      const { data: progressData } = await supabase
-        .from('reading_progress')
-        .select('progress_percent, episodes(id, title, novel_id, novels(id, title, cover_image_url, author))')
-        .eq('device_id', deviceId)
-        .order('last_read_at', { ascending: false });
-
-      if (progressData) {
-        // Extract unique novels from progress
-        const uniqueNovelsMap = new Map();
-        progressData.forEach((item: any) => {
-          if (item.episodes?.novels) {
-            const novel = item.episodes.novels;
-            if (!uniqueNovelsMap.has(novel.id)) {
-              uniqueNovelsMap.set(novel.id, { ...novel, progress: item.progress_percent, episodeId: item.episodes.id });
-            }
-          }
-        });
-        setContinueReading(Array.from(uniqueNovelsMap.values()));
-      }
-    } catch (e) {
-      // Error handled by UI state
+      const [novelsResult, history] = await Promise.all([
+        supabase
+          .from('novels')
+          .select('*')
+          .eq('status', 'published')
+          .order('created_at', { ascending: false }),
+        fetchReadingHistory(),
+      ]);
+      if (novelsResult.error) throw novelsResult.error;
+      setNovels(novelsResult.data as Novel[]);
+      setContinueReading(history);
+      setError(false);
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    fetchData();
   }, []);
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await fetchData();
-  }, []);
-
-  const renderNovelCard = ({ item }: { item: any }) => (
-    <Pressable 
-      style={[styles.card, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-      onPress={() => router.push(`/novel/${item.id}` as any)}
-    >
-      {item.cover_image_url ? (
-        <Image source={{ uri: item.cover_image_url }} style={styles.cover} />
-      ) : (
-        <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainerHigh }]}>
-          <BookOpen size={32} color={theme.secondary} />
-        </View>
-      )}
-      <View style={styles.cardInfo}>
-        <Text style={[typography.labelMd, { color: theme.onSurface, textAlign: 'right' }]} numberOfLines={1}>{item.title}</Text>
-        <Text style={[typography.labelSm, { color: theme.onSurfaceVariant, textAlign: 'right' }]} numberOfLines={1}>{item.author}</Text>
-      </View>
-    </Pressable>
+  // Refetch on focus: reading an episode changes the Continue Reading shelf
+  useFocusEffect(
+    useCallback(() => {
+      fetchData();
+    }, [fetchData])
   );
 
-  if (loading && !refreshing) {
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchData();
+  };
+
+  if (loading) return <LoadingState />;
+  if (error && novels.length === 0) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.secondary} />
-      </View>
+      <ErrorState
+        onRetry={() => {
+          setLoading(true);
+          fetchData();
+        }}
+      />
     );
   }
 
-  return (
-    <ScrollView 
-      style={[styles.container, { backgroundColor: theme.background }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
-    >
-      {/* Featured Hero */}
-      {novels[0] && (
-        <Pressable 
+  const featured = novels[0];
+  const categories = [...new Set(novels.map((novel) => novel.category))];
+  const visibleNovels = category ? novels.filter((novel) => novel.category === category) : novels;
+
+  const header = (
+    <>
+      <Text style={[typography.headlineMd, styles.brand, { color: theme.secondary }]}>ABR</Text>
+
+      {featured && (
+        <Pressable
+          accessibilityRole="button"
           style={[styles.hero, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainerHigh }]}
-          onPress={() => router.push(`/novel/${novels[0].id}` as any)}
+          onPress={() => router.push(`/novel/${featured.id}`)}
         >
-          {novels[0].cover_image_url ? (
-            <Image source={{ uri: novels[0].cover_image_url }} style={styles.heroCover} />
-          ) : (
-            <View style={[styles.heroCover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainer }]}>
-              <BookOpen size={48} color={theme.secondary} />
-            </View>
-          )}
+          <Cover uri={featured.cover_image_url} style={styles.heroCover} iconSize={48} />
           <View style={styles.heroContent}>
-            <Text style={[typography.headlineMd, { color: theme.onSurface, textAlign: 'right' }]}>{novels[0].title}</Text>
-            <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'right' }]} numberOfLines={2}>{novels[0].synopsis}</Text>
+            <Text style={[typography.headlineMd, { color: theme.onSurface, textAlign: urduAlign }]}>
+              {featured.title}
+            </Text>
+            {featured.synopsis ? (
+              <Text
+                style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}
+                numberOfLines={2}
+              >
+                {featured.synopsis}
+              </Text>
+            ) : null}
+            <ArrowLeft size={22} color={theme.secondary} style={styles.heroArrow} />
           </View>
         </Pressable>
       )}
 
-      {/* Continue Reading Shelf */}
       {continueReading.length > 0 && (
-        <View style={{ marginBottom: 24 }}>
-          <Text style={[typography.headlineMd, { color: theme.onSurface, paddingHorizontal: 16, marginBottom: 8, textAlign: 'right' }]}>جاری رکھیں</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }} inverted>
+        <View style={styles.section}>
+          <Text style={[typography.headlineMd, styles.heading, { color: theme.onSurface }]}>جاری رکھیں</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {continueReading.map((item) => (
-              <Pressable 
-                key={item.id}
-                style={[styles.continueCard, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-                onPress={() => router.push(`/read/${item.episodeId}` as any)}
+              <Pressable
+                key={item.novelId}
+                accessibilityRole="button"
+                style={[
+                  styles.continueCard,
+                  { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer },
+                ]}
+                onPress={() => router.push(`/read/${item.episodeId}`)}
               >
-                {item.cover_image_url ? (
-                  <Image source={{ uri: item.cover_image_url }} style={styles.continueCover} />
-                ) : (
-                  <View style={[styles.continueCover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainerHigh }]}>
-                    <BookOpen size={32} color={theme.secondary} />
-                  </View>
-                )}
-                <View style={styles.continueInfo}>
-                  <Text style={[typography.labelMd, { color: theme.onSurface, textAlign: 'right' }]} numberOfLines={1}>{item.title}</Text>
+                <Cover uri={item.coverUrl} style={styles.continueCover} />
+                <View style={styles.cardInfo}>
+                  <Text
+                    style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]}
+                    numberOfLines={1}
+                  >
+                    {item.novelTitle}
+                  </Text>
                   <View style={[styles.miniProgressBar, { backgroundColor: theme.surfaceBright }]}>
-                    <View style={{ width: `${item.progress}%`, height: '100%', backgroundColor: theme.secondary, alignSelf: 'flex-end' }} />
+                    <View
+                      style={{ width: `${item.progress}%`, height: '100%', backgroundColor: theme.secondary }}
+                    />
                   </View>
                 </View>
               </Pressable>
@@ -146,40 +134,68 @@ export default function Home() {
         </View>
       )}
 
-      {/* Grid */}
-      <Text style={[typography.headlineMd, { color: theme.onSurface, paddingHorizontal: 16, marginBottom: 8, textAlign: 'right' }]}>تمام ناول</Text>
-      {novels.length > 0 ? (
-        <FlatList
-          data={novels}
-          renderItem={renderNovelCard}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={styles.list}
-          scrollEnabled={false}
-        />
-      ) : (
-        <View style={styles.emptyState}>
-          <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant }]}>کوئی ناول دستیاب نہیں ہے۔</Text>
+      <Text style={[typography.headlineMd, styles.heading, { color: theme.onSurface }]}>تمام ناول</Text>
+      {categories.length > 1 && (
+        <View style={styles.chips}>
+          <CategoryChips categories={categories} selected={category} onSelect={setCategory} />
         </View>
       )}
-    </ScrollView>
+    </>
+  );
+
+  return (
+    <FlatList
+      style={[styles.container, { backgroundColor: theme.background }]}
+      data={visibleNovels}
+      keyExtractor={(item) => item.id}
+      numColumns={2}
+      columnWrapperStyle={styles.gridRow}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
+      ListHeaderComponent={header}
+      ListEmptyComponent={<EmptyState message="کوئی ناول دستیاب نہیں ہے۔" />}
+      renderItem={({ item }) => (
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.card, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
+          onPress={() => router.push(`/novel/${item.id}`)}
+        >
+          <Cover uri={item.cover_image_url} style={styles.cover} />
+          <View style={styles.cardInfo}>
+            <Text style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]} numberOfLines={1}>
+              {item.title}
+            </Text>
+            <Text
+              style={[typography.urduSm, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}
+              numberOfLines={1}
+            >
+              {item.author}
+            </Text>
+          </View>
+        </Pressable>
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  hero: { margin: 16, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
+  content: { paddingBottom: 24, flexGrow: 1 },
+  brand: { textAlign: 'center' },
+  hero: { marginHorizontal: 16, marginBottom: 16, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
   heroCover: { width: '100%', height: 200 },
   heroContent: { padding: 16 },
-  card: { flex: 1, margin: 8, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
-  cover: { width: '100%', height: 160 },
-  coverPlaceholder: { justifyContent: 'center', alignItems: 'center' },
+  heroArrow: { alignSelf: 'flex-end' },
+  section: { marginBottom: 16 },
+  heading: { paddingHorizontal: 16, marginBottom: 8, textAlign: urduAlign },
+  chips: { paddingHorizontal: 16, marginBottom: 12 },
+  shelf: { paddingHorizontal: 16, gap: 12 },
+  gridRow: { paddingHorizontal: 16, justifyContent: 'space-between' },
+  // Fixed width so a lone card in the last row does not stretch across the screen
+  card: { width: '48%', marginBottom: 16, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
+  cover: { width: '100%', height: 200 },
   cardInfo: { padding: 8 },
-  list: { paddingHorizontal: 8, paddingBottom: 24 },
-  continueCard: { width: 140, marginLeft: 12, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
+  continueCard: { width: 140, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
   continueCover: { width: '100%', height: 140 },
-  continueInfo: { padding: 8 },
-  miniProgressBar: { height: 4, borderRadius: 2, marginTop: 6, overflow: 'hidden' },
-  emptyState: { padding: 40, alignItems: 'center' }
+  miniProgressBar: { height: 4, marginTop: 6, overflow: 'hidden' },
 });

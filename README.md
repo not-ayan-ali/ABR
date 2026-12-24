@@ -1,15 +1,18 @@
 # ABR — Urdu Novel Reading & Publishing Platform
 
-ABR is a serialized Urdu novel reading and publishing platform consisting of two projects:
+ABR is a serialized Urdu novel reading and publishing platform consisting of three projects:
 1. **`abr-admin`**: A web dashboard for the writer to manage novels and episodes and view analytics. Built with React, Vite, TypeScript, and Tailwind CSS.
 2. **`abr-mobile`**: The reader-facing mobile application built with React Native and Expo (Expo Router), featuring RTL support, Noto Nastaliq Urdu typography, device-based profiles, reading progress tracking, favorites, and themes.
+3. **`abr-website`**: A one-page Urdu landing page. Plain HTML, no build step.
+
+The latest audit, with what was fixed and what is left, is in [`AUDIT.md`](AUDIT.md).
 
 ---
 
 ## Getting Started Locally
 
 ### Prerequisites
-- Node.js (v18+)
+- Node.js 22
 - Supabase account & project
 
 ### 1. Supabase Setup
@@ -19,6 +22,21 @@ ABR is a serialized Urdu novel reading and publishing platform consisting of two
    `novel-covers` storage bucket, and its access policies).
 3. The `novel-covers` bucket is created public by the script; cover uploads are
    restricted to the authenticated writer via RLS.
+
+4. **Create the writer's account and make it an admin.** Signing in is not
+   enough to manage content; the account must also be listed in `admins`.
+   Under Authentication > Users, add the writer, then run in the SQL Editor:
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'writer@example.com'
+   on conflict do nothing;
+   ```
+5. **Switch off public sign-ups** (Authentication settings > Allow new users to
+   sign up). Only the writer ever needs an account.
+
+> **Updating an existing project:** re-run `schema.sql`, then do step 4 straight
+> away. Until then the admin panel refuses everyone, including the writer. The
+> reader app is not affected.
 
 ### 2. Running `abr-admin`
 ```bash
@@ -49,6 +67,8 @@ npx expo start
 ## Deployment
 
 ### Deploying `abr-admin` to Netlify
+If you connect the repository, set the base directory to `abr-admin`.
+
 `abr-admin` includes a `netlify.toml` (build command `npm run build`,
 publish dir `dist`). Deploy with either:
 
@@ -61,19 +81,54 @@ npm run build          # produces dist/
 
 **Important:** Netlify does not read `.env` files at build time. Set the
 variables in the Netlify dashboard (Site settings > Environment
-variables): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+variables): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Do not set
+`NODE_ENV=production`; npm would skip the build tools and the build would fail.
 
 **Hosted Privacy Policy URL:** Once deployed to Netlify (or your custom domain), the Privacy Policy web page is publicly available at:
 `https://<your-netlify-site>/privacy.html` (e.g. `https://abr-app.netlify.app/privacy.html`).
 
+### Deploying `abr-website`
+Connect the repository as a second Netlify site with the base directory
+`abr-website`. When the app is live, swap the "coming soon" label in
+`index.html` for the Play Store link (the link is in a comment there).
+
+### Test APK
+The **Test APK** workflow (GitHub > Actions) builds an APK that installs directly
+on an Android phone. Add `EXPO_PUBLIC_SUPABASE_URL` and
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` once, as repository **variables** under
+Settings > Secrets and variables > Actions. The finished APK is under
+"Artifacts" on the run's page. It is signed with a debug key, so it cannot be
+uploaded to the Play Store.
+
 ### Building `abr-mobile` for release
 `eas.json` is configured (`production` profile builds an Android App
-Bundle). Run:
+Bundle). EAS does not see your git-ignored `.env`, and an app built without
+the Supabase values closes as soon as it opens, so store them in EAS first:
 
 ```bash
 cd abr-mobile
-npx eas-cli build --profile production
+npx eas-cli login
+npx eas-cli init       # once: links the project to your Expo account
+npx eas-cli env:create --environment production --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://...
+npx eas-cli env:create --environment production --visibility plaintext --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value ...
+npx eas-cli env:create --environment production --visibility plaintext --name EXPO_PUBLIC_PRIVACY_POLICY_URL --value https://.../privacy.html
+npx eas-cli build --platform android --profile production
 ```
+
+---
+
+## Security
+
+- **Writer:** only accounts in the `admins` table can change content, see drafts,
+  upload covers or read the dashboard. The database enforces this, not the panel.
+- **Readers:** there is no login. Each app install has a random ID, sent as the
+  `x-device-id` header, and the database only shows it its own rows. Averages come
+  from a view that does not reveal who rated what.
+- **Known limit:** with no login, someone technical could invent device IDs and
+  submit extra ratings. Stopping that needs reader accounts or app attestation.
+
+`supabase/tests/run.sh` checks these rules on an empty scratch PostgreSQL
+database. Run it after any change to `schema.sql`.
 
 ---
 

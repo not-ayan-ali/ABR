@@ -17,7 +17,7 @@ export default function NotFoundScreen() {
           onPress={() => router.replace('/(tabs)')}
           style={[styles.link, { borderColor: theme.secondary }]}
         >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>
+          <Text style={[typography.urduMd, { color: theme.secondary }]}>
             ہوم پر جائیں
           </Text>
         </Pressable>

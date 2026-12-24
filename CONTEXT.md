@@ -43,7 +43,8 @@
 
 ## 5. Data Model Summary (Supabase)
 - `novels`: id, title, author, synopsis, cover_image_url, category, age_rating, status, created_at, updated_at
-- `episodes`: id, novel_id, title, "order", body, status, published_at, created_at, updated_at
+- `admins`: user_id, created_at (who may manage content; being signed in is not enough)
+- `episodes`: id, novel_id, title, "order", body, text_align, status, published_at, created_at, updated_at
 - `favorites`: id, device_id, novel_id, created_at (unique constraint on device_id + novel_id)
 - `readers`: device_id, username, created_at
 - `reading_progress`: id, device_id, episode_id, progress_percent, scroll_position, last_read_at (unique on device_id + episode_id)
@@ -79,3 +80,4 @@ All screen designs reside in `stitch_abr_premium_urdu_reader/`:
   - **Group C (Data Correctness & Error Handling):** Handled Supabase write errors with Urdu error messages, trimmed names and added `maxLength={40}`, used `.maybeSingle()` for optional lookups, fixed `onConflict` comma-space strings, and secured device ID with `Crypto.randomUUID()`.
   - **Group D (First-Launch RTL):** Added first-launch reload mechanism using `expo-updates` to ensure RTL layout applies immediately on fresh install.
   - **Group E (Security Hardening):** Configured Supabase `x-device-id` header injection in `supabase.ts` and updated `schema.sql` RLS policies and `novel_rating_summaries` view to scope user data to device ID.
+- **December 2026 audit:** See `AUDIT.md` for the full list of problems fixed and what remains. It also added `abr-website`, the landing page from the PRD.

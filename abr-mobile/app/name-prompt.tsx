@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { typography } from '../src/theme/typography';
 import { getDeviceId } from '../src/lib/deviceId';
+import { SAVE_FAILED } from '../src/lib/messages';
 import { supabase } from '../src/lib/supabase';
 
 export default function NamePrompt() {
@@ -22,24 +23,21 @@ export default function NamePrompt() {
 
     try {
       const deviceId = await getDeviceId();
-      // Save locally
-      await AsyncStorage.setItem('username', trimmedName);
-      
-      // Upsert to Supabase
       const { error } = await supabase.from('readers').upsert({
         device_id: deviceId,
         username: trimmedName
       });
-
       if (error) {
-        setErrorMsg('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
-        setSaving(false);
+        setErrorMsg(SAVE_FAILED);
         return;
       }
 
+      // Saved locally only after the server has it: the splash screen skips this
+      // prompt as soon as a local name exists.
+      await AsyncStorage.setItem('username', trimmedName);
       router.replace('/(tabs)');
     } catch (e) {
-      setErrorMsg('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
+      setErrorMsg(SAVE_FAILED);
     } finally {
       setSaving(false);
     }
@@ -47,16 +45,16 @@ export default function NamePrompt() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 24 }]}>
+      <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 24, textAlign: 'center' }]}>
         اپنا نام درج کریں
       </Text>
       {errorMsg ? (
-        <Text style={[typography.labelSm, { color: theme.error, marginBottom: 12, textAlign: 'center' }]}>
+        <Text style={[typography.urduSm, { color: theme.error, marginBottom: 12, textAlign: 'center' }]}>
           {errorMsg}
         </Text>
       ) : null}
       <TextInput
-        style={[styles.input, { 
+        style={[typography.bodyMd, styles.input, { 
           color: theme.onSurface, 
           borderColor: theme.outlineVariant,
           backgroundColor: theme.surfaceContainer
@@ -72,7 +70,7 @@ export default function NamePrompt() {
         disabled={saving}
         style={[styles.button, { backgroundColor: theme.secondary, opacity: saving ? 0.7 : 1 }]}
       >
-        <Text style={[typography.labelMd, { color: theme.onSecondary }]}>
+        <Text style={[typography.urduMd, { color: theme.onSecondary }]}>
           {saving ? 'محفوظ ہو رہا ہے...' : 'جاری رکھیں'}
         </Text>
       </Pressable>
@@ -93,11 +91,12 @@ export default function NamePrompt() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 24, justifyContent: 'center' },
-  input: { width: '100%', padding: 16, borderRadius: 4, borderWidth: 1, marginBottom: 16, textAlign: 'right' },
-  button: { width: '100%', padding: 16, borderRadius: 4, alignItems: 'center', marginBottom: 16 },
+  input: { width: '100%', paddingHorizontal: 16, minHeight: 60, borderRadius: 4, borderWidth: 1, marginBottom: 16, textAlign: 'right' },
+  button: { width: '100%', padding: 10, borderRadius: 4, alignItems: 'center', marginBottom: 16 },
   policyNotice: {
     fontFamily: 'NotoNastaliqUrdu_400Regular',
     fontSize: 14,
+    lineHeight: 30,
     textAlign: 'center',
   },
 });

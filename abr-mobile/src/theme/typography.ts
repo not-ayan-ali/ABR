@@ -1,46 +1,15 @@
+// Weights come from the font files themselves. Setting fontWeight as well makes
+// Android look for a bold variant of a custom font and can drop to a system font.
 export const typography = {
-  headlineXl: {
-    fontFamily: 'NotoNastaliqUrdu_700Bold',
-    fontSize: 40,
-    fontWeight: '700' as const,
-    lineHeight: 80,
-  },
-  headlineLg: {
-    fontFamily: 'NotoNastaliqUrdu_700Bold',
-    fontSize: 32,
-    fontWeight: '700' as const,
-    lineHeight: 64,
-  },
-  headlineMd: {
-    fontFamily: 'NotoNastaliqUrdu_600SemiBold',
-    fontSize: 24,
-    fontWeight: '600' as const,
-    lineHeight: 48,
-  },
-  bodyLg: {
-    fontFamily: 'NotoNastaliqUrdu_400Regular',
-    fontSize: 20,
-    fontWeight: '400' as const,
-    lineHeight: 40, // 2.0x line-height
-  },
-  bodyMd: {
-    fontFamily: 'NotoNastaliqUrdu_400Regular',
-    fontSize: 18,
-    fontWeight: '400' as const,
-    lineHeight: 36,
-  },
-  labelMd: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 14,
-    fontWeight: '500' as const,
-    lineHeight: 20,
-    letterSpacing: 0.28,
-  },
-  labelSm: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-    fontWeight: '600' as const,
-    lineHeight: 16,
-    letterSpacing: 0.6,
-  },
+  headlineXl: { fontFamily: 'NotoNastaliqUrdu_700Bold', fontSize: 40, lineHeight: 80 },
+  headlineLg: { fontFamily: 'NotoNastaliqUrdu_700Bold', fontSize: 32, lineHeight: 64 },
+  headlineMd: { fontFamily: 'NotoNastaliqUrdu_600SemiBold', fontSize: 24, lineHeight: 48 },
+  bodyLg: { fontFamily: 'NotoNastaliqUrdu_400Regular', fontSize: 20, lineHeight: 40 },
+  bodyMd: { fontFamily: 'NotoNastaliqUrdu_400Regular', fontSize: 18, lineHeight: 36 },
+  // Short Urdu text: buttons, card titles, badges. Inter has no Urdu letters.
+  urduMd: { fontFamily: 'NotoNastaliqUrdu_500Medium', fontSize: 16, lineHeight: 34 },
+  urduSm: { fontFamily: 'NotoNastaliqUrdu_400Regular', fontSize: 13, lineHeight: 28 },
+  // Latin text and numbers only.
+  labelMd: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 20, letterSpacing: 0.28 },
+  labelSm: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 0.6 },
 }

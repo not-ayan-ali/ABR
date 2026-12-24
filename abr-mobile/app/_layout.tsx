@@ -1,6 +1,6 @@
-import { I18nManager, Platform } from 'react-native';
+import { useEffect } from 'react';
+import { I18nManager, Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { ThemeProvider } from '../src/theme/ThemeProvider';
 import {
   useFonts,
   NotoNastaliqUrdu_400Regular,
@@ -8,58 +8,59 @@ import {
   NotoNastaliqUrdu_600SemiBold,
   NotoNastaliqUrdu_700Bold,
 } from '@expo-google-fonts/noto-nastaliq-urdu';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-} from '@expo-google-fonts/inter';
+import { Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-
 import * as Updates from 'expo-updates';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 
-// Force RTL on first launch and reload if layout direction was LTR
-if (!I18nManager.isRTL) {
+// The app is Urdu only, so force RTL. React Native applies this from the next
+// start, so on the very first launch reload once to get the right layout.
+if (!I18nManager.isRTL && Platform.OS !== 'web') {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
-  if (Platform.OS !== 'web') {
-    try {
-      Updates.reloadAsync();
-    } catch (e) {
-      // Ignored in dev / unsupported environments
-    }
-  }
+  Updates.reloadAsync().catch(() => {
+    // Not available in Expo Go; there, RTL applies on the next manual reload.
+  });
 }
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     NotoNastaliqUrdu_400Regular,
     NotoNastaliqUrdu_500Medium,
     NotoNastaliqUrdu_600SemiBold,
     NotoNastaliqUrdu_700Bold,
-    Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
   });
+  const ready = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!fontsLoaded) return null;
+  if (!ready) return null;
 
   return (
     <ThemeProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-      <StatusBar style="auto" />
+      <AppShell />
     </ThemeProvider>
+  );
+}
+
+function AppShell() {
+  const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  // Android draws apps edge to edge, so keep content clear of the status bar here
+  // once. Screens without the tab bar handle the bottom inset themselves.
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.background }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }} />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+    </View>
   );
 }

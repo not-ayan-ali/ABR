@@ -1,0 +1,64 @@
+name: Test APK
+
+# Builds an installable Android APK for testing. It is signed with the shared debug
+# key, so it is not for the Play Store; use EAS (see the README) for that.
+#
+# Needs two repository variables (Settings > Secrets and variables > Actions >
+# Variables): EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.
+# Both end up inside every copy of the app, so they are not secrets.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['abr-mobile/**', '.github/workflows/test-apk.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: abr-mobile
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_PRIVACY_POLICY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_POLICY_URL }}
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - name: Check that the Supabase variables are set
+        working-directory: .
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then re-run. Without them the app closes as soon as it opens."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: abr-mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: abr-mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - run: mv android/app/build/outputs/apk/release/app-release.apk abr-test.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: abr-test-apk
+          path: abr-mobile/abr-test.apk
+          if-no-files-found: error
+          retention-days: 30

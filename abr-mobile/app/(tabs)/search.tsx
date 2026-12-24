@@ -1,160 +1,201 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TextInput, FlatList, Image, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { CategoryChips } from '../../src/components/CategoryChips';
+import { NovelRow } from '../../src/components/NovelRow';
+import { EmptyState, ErrorState, LoadingState } from '../../src/components/States';
+import { CATEGORIES, categoryLabel } from '../../src/lib/categories';
+import { urduAlign } from '../../src/lib/rtl';
+import { containsPattern, novelSearchFilter } from '../../src/lib/search';
 import { supabase } from '../../src/lib/supabase';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { typography } from '../../src/theme/typography';
-import { BookOpen } from 'lucide-react-native';
+import type { Novel } from '../../src/types';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const RESULT_LIMIT = 50;
+
+interface ResultRow {
+  key: string;
+  title: string;
+  subtitle: string;
+  coverUrl: string | null;
+  href: `/novel/${string}` | `/read/${string}`;
+}
+
+interface ResultSection {
+  title: string;
+  data: ResultRow[];
+}
+
+const search = async (text: string): Promise<ResultSection[]> => {
+  const [novels, episodes] = await Promise.all([
+    supabase
+      .from('novels')
+      .select('*')
+      .eq('status', 'published')
+      .or(novelSearchFilter(text))
+      .limit(RESULT_LIMIT),
+    supabase
+      .from('episodes')
+      .select('id, title, novels!inner(title, cover_image_url)')
+      .eq('status', 'published')
+      .or(`title.ilike.${containsPattern(text)}`)
+      .limit(RESULT_LIMIT),
+  ]);
+  if (novels.error) throw novels.error;
+  if (episodes.error) throw episodes.error;
+
+  return [
+    {
+      title: 'ناولز',
+      data: (novels.data as Novel[]).map((novel) => ({
+        key: novel.id,
+        title: novel.title,
+        subtitle: `${novel.author} · ${categoryLabel(novel.category)}`,
+        coverUrl: novel.cover_image_url,
+        href: `/novel/${novel.id}` as const,
+      })),
+    },
+    {
+      title: 'اقساط',
+      data: (episodes.data as any[]).map((episode) => ({
+        key: episode.id,
+        title: episode.title,
+        subtitle: episode.novels.title,
+        coverUrl: episode.novels.cover_image_url,
+        href: `/read/${episode.id}` as const,
+      })),
+    },
+  ].filter((section) => section.data.length > 0);
+};
 
 export default function SearchScreen() {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [sections, setSections] = useState<ResultSection[]>([]);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [focused, setFocused] = useState(false);
   const { theme } = useTheme();
   const router = useRouter();
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestRequest = useRef(0);
+  const trimmed = query.trim();
 
   const runSearch = useCallback(async (text: string) => {
-    setLoading(true);
-    setError(false);
-    setHasSearched(true);
+    const request = ++latestRequest.current;
     try {
-      // Escape single quotes so the ilike filters can't be broken out of
-      const safeText = text.trim().replace(/'/g, "''");
-      const { data, error: fetchError } = await supabase
-        .from('novels')
-        .select('*')
-        .eq('status', 'published')
-        .or(`title.ilike.%${safeText}%,author.ilike.%${safeText}%,category.ilike.%${safeText}%`);
-      if (fetchError) {
-        setError(true);
-        setResults([]);
-      } else {
-        setResults(data || []);
-      }
-    } catch (e) {
-      setError(true);
-      setResults([]);
-    } finally {
-      setLoading(false);
+      const found = await search(text);
+      // A slower, older search must not replace the results of a newer one
+      if (request !== latestRequest.current) return;
+      setSections(found);
+      setStatus('done');
+    } catch {
+      if (request !== latestRequest.current) return;
+      setSections([]);
+      setStatus('error');
     }
   }, []);
 
   useEffect(() => {
-    const trimmed = query.trim();
     if (!trimmed) {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      setResults([]);
-      setHasSearched(false);
-      setError(false);
-      setLoading(false);
+      latestRequest.current++;
+      setSections([]);
+      setStatus('idle');
       return;
     }
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runSearch(trimmed), SEARCH_DEBOUNCE_MS);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [query, runSearch]);
+    setStatus('loading');
+    const timer = setTimeout(() => runSearch(trimmed), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [trimmed, runSearch]);
 
-  const onRefresh = useCallback(async () => {
+  const onRefresh = async () => {
+    if (!trimmed) return;
     setRefreshing(true);
-    if (query.trim()) {
-      await runSearch(query.trim());
-    }
+    await runSearch(trimmed);
     setRefreshing(false);
-  }, [query, runSearch]);
-
-  const renderBody = () => {
-    if (loading && results.length === 0) {
-      return (
-        <View style={styles.centerState}>
-          <ActivityIndicator size="large" color={theme.secondary} />
-        </View>
-      );
-    }
-    if (error && results.length === 0) {
-      return (
-        <View style={styles.centerState}>
-          <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-            لوڈ نہیں ہو سکا، دوبارہ کوشش کریں۔
-          </Text>
-        </View>
-      );
-    }
-    if (!hasSearched) {
-      return (
-        <View style={styles.centerState}>
-          <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-            ناول یا مصنف کا نام لکھ کر تلاش کریں۔
-          </Text>
-        </View>
-      );
-    }
-    if (results.length === 0 && !loading) {
-      return (
-        <View style={styles.centerState}>
-          <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-            کوئی نتیجہ نہیں ملا۔
-          </Text>
-        </View>
-      );
-    }
-    return null;
   };
 
-  const body = renderBody();
+  const renderEmpty = () => {
+    switch (status) {
+      case 'loading':
+        return <LoadingState />;
+      case 'error':
+        return <ErrorState onRetry={() => runSearch(trimmed)} />;
+      case 'done':
+        return <EmptyState message="کوئی نتیجہ نہیں ملا۔" />;
+      default:
+        return (
+          <View>
+            <Text style={[typography.bodyMd, styles.heading, { color: theme.onSurfaceVariant }]}>
+              نام لکھیں یا کوئی قسم منتخب کریں
+            </Text>
+            <CategoryChips
+              categories={CATEGORIES}
+              selected={null}
+              showAll={false}
+              onSelect={(category) => category && setQuery(categoryLabel(category))}
+            />
+          </View>
+        );
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <TextInput
-        style={[styles.input, { color: theme.onSurface, borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-        placeholder="ناول یا مصنف تلاش کریں..."
+        style={[
+          typography.bodyMd,
+          styles.input,
+          {
+            color: theme.onSurface,
+            borderColor: focused ? theme.secondary : theme.outlineVariant,
+            backgroundColor: theme.surfaceContainer,
+          },
+        ]}
+        placeholder="ناول، قسط یا مصنف تلاش کریں..."
         placeholderTextColor={theme.onSurfaceVariant}
         value={query}
         onChangeText={setQuery}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        maxLength={80}
+        returnKeyType="search"
       />
-      <FlatList
-        data={results}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <Pressable
-            style={[styles.card, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-            onPress={() => router.push(`/novel/${item.id}` as any)}
-          >
-            {item.cover_image_url ? (
-              <Image source={{ uri: item.cover_image_url }} style={styles.cover} />
-            ) : (
-              <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainerHigh }]}>
-                <BookOpen size={24} color={theme.secondary} />
-              </View>
-            )}
-            <View style={styles.info}>
-              <Text style={[typography.labelMd, { color: theme.onSurface }]}>{item.title}</Text>
-              <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>{item.author}</Text>
-            </View>
-          </Pressable>
-        )}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
-        ListEmptyComponent={body}
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.key}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
+        ListEmptyComponent={renderEmpty()}
+        renderSectionHeader={({ section }) => (
+          <Text style={[typography.bodyMd, styles.heading, { color: theme.secondary }]}>{section.title}</Text>
+        )}
+        renderItem={({ item }) => (
+          <NovelRow
+            title={item.title}
+            subtitle={item.subtitle}
+            coverUrl={item.coverUrl}
+            onPress={() => router.push(item.href)}
+          />
+        )}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  input: { width: '100%', padding: 12, borderRadius: 4, borderWidth: 1, marginBottom: 16, textAlign: 'right' },
-  card: { flexDirection: 'row', marginBottom: 12, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
-  cover: { width: 60, height: 80 },
-  coverPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  info: { padding: 8, justifyContent: 'center' },
-  centerState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 60 },
-  listContent: { flexGrow: 1 }
+  container: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
+  input: {
+    width: '100%',
+    minHeight: 56,
+    paddingHorizontal: 12,
+    borderRadius: 4,
+    borderWidth: 1,
+    marginBottom: 12,
+    textAlign: 'right',
+  },
+  heading: { textAlign: urduAlign, marginBottom: 8 },
+  listContent: { flexGrow: 1, paddingBottom: 16 },
 });
