@@ -33,12 +33,21 @@ jobs:
       EXPO_NO_TELEMETRY: 1
     steps:
       - name: Check that the Supabase variables are set
+        id: config
         working-directory: .
         run: |
-          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
-            echo "::error::Add the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then re-run. Without them the app closes as soon as it opens."
+          if [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          message="Add the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then run this again to get an APK."
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::$message"
             exit 1
           fi
+          # On a pull request, still prove that the app builds, but do not hand out
+          # the APK: without real values it closes as soon as it opens.
+          echo "::warning::Checking the build only. $message"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -55,8 +64,10 @@ jobs:
       - name: Build the APK
         working-directory: abr-mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-      - run: mv android/app/build/outputs/apk/release/app-release.apk abr-test.apk
+      - if: steps.config.outputs.ready == 'true'
+        run: mv android/app/build/outputs/apk/release/app-release.apk abr-test.apk
       - uses: actions/upload-artifact@v7
+        if: steps.config.outputs.ready == 'true'
         with:
           name: abr-test-apk
           path: abr-mobile/abr-test.apk
