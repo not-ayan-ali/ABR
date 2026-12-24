@@ -3,9 +3,11 @@ name: Test APK
 # Builds an installable Android APK for testing. It is signed with the shared debug
 # key, so it is not for the Play Store; use EAS (see the README) for that.
 #
-# Needs two repository variables (Settings > Secrets and variables > Actions >
-# Variables): EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.
-# Both end up inside every copy of the app, so they are not secrets.
+# With the repository variables EXPO_PUBLIC_SUPABASE_URL and
+# EXPO_PUBLIC_SUPABASE_ANON_KEY set (Settings > Secrets and variables > Actions >
+# Variables), the APK is "abr-test-apk" and uses that project. Both values end up
+# inside every copy of the app, so they are not secrets. Without them, the APK is
+# "abr-preview-apk", which runs on built-in sample novels.
 
 on:
   workflow_dispatch:
@@ -32,22 +34,17 @@ jobs:
       EXPO_PUBLIC_PRIVACY_POLICY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_POLICY_URL }}
       EXPO_NO_TELEMETRY: 1
     steps:
-      - name: Check that the Supabase variables are set
+      - name: Choose real or sample data
         id: config
         working-directory: .
         run: |
           if [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "name=abr-test" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=abr-preview" >> "$GITHUB_OUTPUT"
+            echo "EXPO_PUBLIC_DEMO=1" >> "$GITHUB_ENV"
+            echo "::notice::The Supabase variables are not set, so this APK runs on sample data."
           fi
-          message="Add the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then run this again to get an APK."
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "::error::$message"
-            exit 1
-          fi
-          # On a pull request, still prove that the app builds, but do not hand out
-          # the APK: without real values it closes as soon as it opens.
-          echo "::warning::Checking the build only. $message"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -64,12 +61,10 @@ jobs:
       - name: Build the APK
         working-directory: abr-mobile/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-      - if: steps.config.outputs.ready == 'true'
-        run: mv android/app/build/outputs/apk/release/app-release.apk abr-test.apk
+      - run: mv android/app/build/outputs/apk/release/app-release.apk ${{ steps.config.outputs.name }}.apk
       - uses: actions/upload-artifact@v7
-        if: steps.config.outputs.ready == 'true'
         with:
-          name: abr-test-apk
-          path: abr-mobile/abr-test.apk
+          name: ${{ steps.config.outputs.name }}-apk
+          path: abr-mobile/${{ steps.config.outputs.name }}.apk
           if-no-files-found: error
           retention-days: 30

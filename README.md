@@ -94,7 +94,9 @@ Connect the repository as a second Netlify site with the base directory
 
 ### Test APK
 The **Test APK** workflow (GitHub > Actions) builds an APK that installs directly
-on an Android phone. Add `EXPO_PUBLIC_SUPABASE_URL` and
+on an Android phone. Without any setup you get `abr-preview`, which runs on
+built-in sample novels and needs no Supabase project. For `abr-test`, which uses
+your real data, add `EXPO_PUBLIC_SUPABASE_URL` and
 `EXPO_PUBLIC_SUPABASE_ANON_KEY` once, as repository **variables** under
 Settings > Secrets and variables > Actions. The finished APK is under
 "Artifacts" on the run's page. It is signed with a debug key, so it cannot be
