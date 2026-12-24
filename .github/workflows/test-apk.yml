@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-apk-${{ github.ref }}
+  group: apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -60,7 +60,15 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - name: Build the APK
         working-directory: abr-mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        # Expo's template gives Gradle 2 GB, which is tight for a release build. The
+        # APK is 64-bit ARM only (nearly every phone since 2017), which halves the
+        # native compiling, and skips Android's release lint, which only matters
+        # for the store build that EAS makes.
+        run: >
+          ./gradlew assembleRelease --no-daemon --console=plain
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          -PreactNativeArchitectures=arm64-v8a
+          -x lintVitalRelease
       - run: mv android/app/build/outputs/apk/release/app-release.apk ${{ steps.config.outputs.name }}.apk
       - uses: actions/upload-artifact@v7
         with:
