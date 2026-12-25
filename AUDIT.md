@@ -57,7 +57,7 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 - The marketing page (`abr-website`)
 
 ## Changed after the first phone test
-- Urdu text was cut off on a real phone. The line height was smaller than the letters need, and Android cuts what leaves the text's box. Fixed for all text.
+- Urdu text was cut off on a real phone. The line height was smaller than the letters need, and Android cuts what leaves the text's box. Fixed for all text. It was still cut on phones set to larger text, because Android 14 and newer enlarges line heights less than letters. The app now applies the phone's text size itself, up to 140%.
 - New look: rounded corners, start animation, blurred cover backdrops.
 - English interface, onboarding (name, language, theme), guided tour, and Home on the left of the bottom bar.
 
@@ -66,6 +66,7 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 - Database: 27 access checks on a real PostgreSQL 16, plus an upgrade from the old schema with data in it.
 - Both apps: walked through in a browser against a simulated backend, including offline.
 - Every screen in both languages, both themes and five phone sizes, with a check that reproduces how Android cuts off text.
+- Every main screen on an Android 14 emulator at 120% and 150% text size.
 - **Not checked:** the redesign on a real phone, and your real Supabase project.
 
 ## Left over
