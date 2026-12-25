@@ -23,7 +23,6 @@ jobs:
       matrix:
         include:
           - { version: after, scale: 1.2 }
-          - { version: after, scale: 1.5 }
     env:
       EXPO_PUBLIC_DEMO: 1
       EXPO_NO_TELEMETRY: 1

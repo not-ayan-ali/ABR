@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -8,7 +8,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { G, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { LOGO_IVORY } from '../brand/Logo';
 import {
@@ -29,9 +29,9 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { darkTheme } from '../theme/colors';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedG = Animated.createAnimatedComponent(G);
 
 const LOGO_SIZE = 230;
+const LOGO_BOX = { width: LOGO_SIZE, height: (LOGO_SIZE * LOGO_HEIGHT) / LOGO_WIDTH };
 const GOLD = darkTheme.secondary;
 const easeOut = Easing.out(Easing.cubic);
 
@@ -76,12 +76,17 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
     strokeDashoffset: RING_BOTTOM_LENGTH * (1 - ring.value),
     fillOpacity: Math.max(ring.value * 3 - 2, 0),
   }));
-  const bookIn = useAnimatedProps(() => ({ opacity: book.value, y: 60 * (1 - book.value) }));
-  const lettersIn = useAnimatedProps(() => ({ opacity: letters.value, y: -40 * (1 - letters.value) }));
-  const featherIn = useAnimatedProps(() => ({
+  const bookIn = useAnimatedStyle(() => ({
+    opacity: book.value,
+    transform: [{ translateY: 16 * (1 - book.value) }],
+  }));
+  const lettersIn = useAnimatedStyle(() => ({
+    opacity: letters.value,
+    transform: [{ translateY: -12 * (1 - letters.value) }],
+  }));
+  const featherIn = useAnimatedStyle(() => ({
     opacity: feather.value,
-    x: 120 * (1 - feather.value),
-    y: -160 * (1 - feather.value),
+    transform: [{ translateX: 34 * (1 - feather.value) }, { translateY: -44 * (1 - feather.value) }],
   }));
   const taglineIn = useAnimatedStyle(() => ({
     opacity: tagline.value,
@@ -93,11 +98,7 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.screen, screen]}>
       <Animated.View style={logo}>
-        <Svg
-          width={LOGO_SIZE}
-          height={(LOGO_SIZE * LOGO_HEIGHT) / LOGO_WIDTH}
-          viewBox={`-6 -6 ${LOGO_WIDTH + 12} ${LOGO_HEIGHT + 12}`}
-        >
+        <LogoLayer>
           <AnimatedPath
             d={RING_TOP}
             fill={LOGO_IVORY}
@@ -114,18 +115,24 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
             strokeDasharray={[RING_BOTTOM_LENGTH, RING_BOTTOM_LENGTH]}
             animatedProps={ringBottom}
           />
-          <AnimatedG animatedProps={bookIn}>
+        </LogoLayer>
+        <Animated.View style={[styles.layer, bookIn]}>
+          <LogoLayer>
             <Path d={BOOK} fill={LOGO_IVORY} fillRule="evenodd" />
             <Path d={BOOK_PAGES} fill={GOLD} fillRule="evenodd" />
-          </AnimatedG>
-          <AnimatedG animatedProps={lettersIn}>
+          </LogoLayer>
+        </Animated.View>
+        <Animated.View style={[styles.layer, lettersIn]}>
+          <LogoLayer>
             <Path d={LETTERS_AB} fill={LOGO_IVORY} fillRule="evenodd" />
             <Path d={LETTER_R} fill={GOLD} fillRule="evenodd" />
-          </AnimatedG>
-          <AnimatedG animatedProps={featherIn}>
+          </LogoLayer>
+        </Animated.View>
+        <Animated.View style={[styles.layer, featherIn]}>
+          <LogoLayer>
             <Path d={FEATHER} fill={GOLD} fillRule="evenodd" />
-          </AnimatedG>
-        </Svg>
+          </LogoLayer>
+        </Animated.View>
       </Animated.View>
       <Animated.View style={[styles.tagline, taglineIn]}>
         <View style={styles.rule} />
@@ -137,7 +144,18 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
   );
 }
 
+// The moving parts are separate layers: moving a group inside one drawing leaves it
+// short of its place on Android.
+function LogoLayer({ children }: { children: ReactNode }) {
+  return (
+    <Svg {...LOGO_BOX} viewBox={`-6 -6 ${LOGO_WIDTH + 12} ${LOGO_HEIGHT + 12}`}>
+      {children}
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
+  layer: { position: 'absolute', top: 0, left: 0 },
   screen: { backgroundColor: darkTheme.background, alignItems: 'center', justifyContent: 'center' },
   tagline: { alignSelf: 'stretch', marginTop: 28 },
   rule: { width: 48, height: 1, alignSelf: 'center', backgroundColor: GOLD, marginBottom: 16 },
