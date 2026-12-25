@@ -16,6 +16,8 @@ appId: ${APP_ID}
 - takeScreenshot: 01-tour
 - tapOn: "چھوڑیں"
 - extendedWaitUntil: { visible: "تازہ.ترین.ناول", timeout: 15000 }
+- tapOn: ".*اطلاعات.*"
+- waitForAnimationToEnd: { timeout: 1500 }
 - tapOn: "(?s).*آخری.*چراغ.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - tapOn: "پڑھنا.شروع.کریں"
