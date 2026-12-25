@@ -1,266 +1,297 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, I18nManager } from 'react-native';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '../../src/lib/supabase';
-import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AppState,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { AArrowDown, AArrowUp, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ErrorState, LoadingState } from '../../src/components/States';
+import { alignTo, T } from '../../src/components/T';
+import { Tappable } from '../../src/components/Tappable';
+import { IconButton, TopBar } from '../../src/components/TopBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { getDeviceId } from '../../src/lib/deviceId';
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Sun, Moon } from 'lucide-react-native';
+import { saveReadingProgress } from '../../src/lib/progress';
+import { useReadingFontSize } from '../../src/lib/readingFontSize';
+import { supabase } from '../../src/lib/supabase';
+import { radius } from '../../src/theme/layout';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import { protectSwings, rightToLeft, urduTextStyle } from '../../src/theme/typography';
+import type { Episode, TextAlignment } from '../../src/types';
+
+const FINISHED_PERCENT = 95;
+
+interface SavedProgress {
+  percent: number;
+  scrollY: number;
+}
+
+interface LoadedEpisode {
+  episode: Episode;
+  prevId: string | null;
+  nextId: string | null;
+  saved: SavedProgress;
+}
+
+const loadEpisode = async (episodeId: string): Promise<LoadedEpisode> => {
+  const [episodeResult, progressResult] = await Promise.all([
+    supabase.from('episodes').select('*').eq('id', episodeId).single(),
+    supabase
+      .from('reading_progress')
+      .select('scroll_position, progress_percent')
+      .eq('device_id', await getDeviceId())
+      .eq('episode_id', episodeId)
+      .maybeSingle(),
+  ]);
+  if (episodeResult.error) throw episodeResult.error;
+  if (progressResult.error) throw progressResult.error;
+  const episode = episodeResult.data as Episode;
+
+  const siblings = await supabase
+    .from('episodes')
+    .select('id')
+    .eq('novel_id', episode.novel_id)
+    .eq('status', 'published')
+    .order('order', { ascending: true });
+  if (siblings.error) throw siblings.error;
+  const ids = siblings.data.map((row) => row.id as string);
+  const index = ids.indexOf(episodeId);
+
+  return {
+    episode,
+    prevId: ids[index - 1] ?? null,
+    nextId: index >= 0 ? ids[index + 1] ?? null : null,
+    saved: {
+      percent: Number(progressResult.data?.progress_percent ?? 0),
+      scrollY: Number(progressResult.data?.scroll_position ?? 0),
+    },
+  };
+};
 
 export default function ReadingScreen() {
-  const { episodeId } = useLocalSearchParams();
-  const [episode, setEpisode] = useState<any>(null);
-  const [siblingIds, setSiblingIds] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { episodeId } = useLocalSearchParams<{ episodeId: string }>();
+  // Keyed, so moving to another episode starts fresh and one episode's scroll
+  // position can never be saved against another.
+  return <EpisodeLoader key={episodeId} episodeId={episodeId} />;
+}
+
+function EpisodeLoader({ episodeId }: { episodeId: string }) {
+  const [loaded, setLoaded] = useState<LoadedEpisode | null>(null);
   const [error, setError] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [fontSize, setFontSize] = useState(20);
-  const { theme, themeMode, setThemeMode } = useTheme();
+  const { theme } = useTheme();
+
+  const load = useCallback(() => {
+    setError(false);
+    loadEpisode(episodeId).then(setLoaded, () => setError(true));
+  }, [episodeId]);
+
+  useEffect(load, [load]);
+
+  if (loaded) return <Reader {...loaded} />;
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <TopBar />
+      {error ? <ErrorState onRetry={load} /> : <LoadingState />}
+    </View>
+  );
+}
+
+function Reader({ episode, prevId, nextId, saved }: LoadedEpisode) {
+  const { theme, isDark, setThemeMode } = useTheme();
+  const { isRTL, s } = useLanguage();
+  const { fontSize, increase, decrease } = useReadingFontSize();
   const router = useRouter();
-  const scrollViewRef = useRef<ScrollView>(null);
-  const progressRef = useRef(0);
-  const scrollOffsetRef = useRef(0);
-  const episodeIdRef = useRef<string | null>(null);
-  const initialScrollPosRef = useRef<number>(0);
-  const hasRestoredScrollRef = useRef<boolean>(false);
-  const BackIcon = I18nManager.isRTL ? ArrowRight : ArrowLeft;
+  const insets = useSafeAreaInsets();
+  const [progress, setProgress] = useState(0); // 0 to 1, for the bar
 
-  progressRef.current = progress;
+  const scrollRef = useRef<ScrollView>(null);
+  // A finished episode opens from the top again
+  const restoreY = useRef(saved.percent >= FINISHED_PERCENT ? 0 : saved.scrollY);
+  const position = useRef<SavedProgress>({ percent: saved.percent, scrollY: restoreY.current });
+  const viewportHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const savedOnOpen = useRef(false);
 
-  // Load saved font size preference
-  useEffect(() => {
-    AsyncStorage.getItem('reading_font_size').then((savedSize) => {
-      if (savedSize) {
-        const parsed = parseInt(savedSize, 10);
-        if (!isNaN(parsed)) setFontSize(parsed);
-      }
-    });
-  }, []);
+  const saveProgress = useCallback(() => {
+    saveReadingProgress(episode.id, position.current.percent, position.current.scrollY);
+  }, [episode.id]);
 
-  const updateFontSize = (newSize: number) => {
-    setFontSize(newSize);
-    AsyncStorage.setItem('reading_font_size', newSize.toString());
-  };
-
-  useEffect(() => {
-    hasRestoredScrollRef.current = false;
-    fetchEpisode();
-  }, [episodeId]);
-
-  const fetchEpisode = async () => {
-    try {
-      setError(false);
-      setLoading(true);
-      const { data, error: fetchError } = await supabase.from('episodes').select('*').eq('id', episodeId).single();
-      if (fetchError) {
-        setError(true);
-      } else {
-        setEpisode(data);
-        const deviceId = await getDeviceId();
-
-        // Query saved scroll position & progress
-        const { data: progressData } = await supabase
-          .from('reading_progress')
-          .select('scroll_position, progress_percent')
-          .eq('device_id', deviceId)
-          .eq('episode_id', episodeId)
-          .maybeSingle();
-
-        if (progressData && progressData.scroll_position) {
-          initialScrollPosRef.current = Number(progressData.scroll_position);
-        } else {
-          initialScrollPosRef.current = 0;
-        }
-
-        // Published siblings in order, for prev/next navigation
-        const { data: siblings } = await supabase
-          .from('episodes')
-          .select('id')
-          .eq('novel_id', data.novel_id)
-          .eq('status', 'published')
-          .order('order', { ascending: true });
-        setSiblingIds((siblings || []).map((s: any) => s.id));
-      }
-    } catch (e) {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const saveProgress = useCallback(async () => {
-    const epId = episodeIdRef.current || episodeId;
-    if (!epId) return;
-    try {
-      const deviceId = await getDeviceId();
-      await supabase.from('reading_progress').upsert({
-        device_id: deviceId,
-        episode_id: epId,
-        progress_percent: Math.round(progressRef.current * 100),
-        scroll_position: Math.round(scrollOffsetRef.current),
-        last_read_at: new Date().toISOString()
-      }, { onConflict: 'device_id,episode_id' });
-    } catch (e) {
-      // Progress save failure
-    }
-  }, [episodeId]);
-
-  useEffect(() => {
-    episodeIdRef.current = (episodeId as string) || null;
-  }, [episodeId]);
-
-  // Save progress whenever the reader leaves this screen
+  // Save on leaving the screen, and when the app goes to the background
   useFocusEffect(
     useCallback(() => {
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'background') saveProgress();
+      });
       return () => {
+        subscription.remove();
         saveProgress();
       };
     }, [saveProgress])
   );
 
+  const updateProgress = (scrollY: number) => {
+    if (!viewportHeight.current || !contentHeight.current) return;
+    const fraction = Math.min(Math.max((scrollY + viewportHeight.current) / contentHeight.current, 0), 1);
+    setProgress(fraction);
+    // Scrolling back up must not turn a finished episode into an unread one
+    position.current = { percent: Math.max(position.current.percent, Math.round(fraction * 100)), scrollY };
+  };
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    scrollOffsetRef.current = contentOffset.y;
-    if (contentSize.height > 0) {
-      const currentProgress = (contentOffset.y + layoutMeasurement.height) / contentSize.height;
-      setProgress(Math.min(Math.max(currentProgress, 0), 1));
+    // Ignore events from before the saved position has been restored
+    if (restoreY.current === 0) updateProgress(event.nativeEvent.contentOffset.y);
+  };
+
+  // Runs when either height is known or changes. An episode short enough to fit
+  // on screen never scrolls, so this is also what marks it as read.
+  const handleMeasured = () => {
+    if (!viewportHeight.current || !contentHeight.current) return;
+    const target = restoreY.current;
+    if (target > 0) {
+      restoreY.current = 0;
+      scrollRef.current?.scrollTo({ y: target, animated: false });
+    }
+    updateProgress(target || position.current.scrollY);
+    // Opening an episode already makes it the one to continue from
+    if (!savedOnOpen.current) {
+      savedOnOpen.current = true;
+      saveProgress();
     }
   };
 
-  const handleContentSizeChange = () => {
-    if (!hasRestoredScrollRef.current && initialScrollPosRef.current > 0) {
-      hasRestoredScrollRef.current = true;
-      scrollViewRef.current?.scrollTo({ y: initialScrollPosRef.current, animated: false });
-    }
-  };
-
-  const currentIndex = siblingIds.indexOf((episodeId as string) || '');
-  const prevId = currentIndex > 0 ? siblingIds[currentIndex - 1] : null;
-  const nextId = currentIndex >= 0 && currentIndex < siblingIds.length - 1 ? siblingIds[currentIndex + 1] : null;
-
-  if (loading) {
-    return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.secondary} />
-      </View>
-    );
-  }
-
-  if (error || !episode) {
-    return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-          لوڈ نہیں ہو سکا، دوبارہ کوشش کریں۔
-        </Text>
-      </View>
-    );
-  }
-
-  const toggleTheme = () => {
-    if (themeMode === 'dark') {
-      setThemeMode('light');
-    } else {
-      setThemeMode('dark');
-    }
-  };
+  const ThemeIcon = isDark ? Sun : Moon;
+  const PreviousIcon = isRTL ? ChevronRight : ChevronLeft;
+  const NextIcon = isRTL ? ChevronLeft : ChevronRight;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Top Bar */}
-      <View style={[styles.topBar, { borderBottomColor: theme.outlineVariant }]}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
-          <BackIcon size={24} color={theme.onSurface} />
-        </Pressable>
-        <Text style={[typography.labelMd, { color: theme.onSurface, flex: 1, textAlign: 'center' }]} numberOfLines={1}>
-          {episode.title}
-        </Text>
-        <Pressable onPress={toggleTheme} hitSlop={8}>
-          {themeMode === 'dark' ? (
-            <Sun size={22} color={theme.secondary} />
-          ) : (
-            <Moon size={22} color={theme.secondary} />
-          )}
-        </Pressable>
-      </View>
-
-      {/* Progress Bar */}
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <TopBar
+        title={episode.title}
+        action={
+          <IconButton
+            onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
+            label={isDark ? s.reader.toLight : s.reader.toDark}
+          >
+            <ThemeIcon size={20} color={theme.accentText} />
+          </IconButton>
+        }
+      />
       <View style={[styles.progressTrack, { backgroundColor: theme.surfaceBright }]}>
-        <View style={[styles.progressBar, { width: `${progress * 100}%`, backgroundColor: theme.secondary }]} />
+        <View style={{ width: `${progress * 100}%`, height: '100%', backgroundColor: theme.secondary }} />
       </View>
 
       <ScrollView
-        ref={scrollViewRef}
+        ref={scrollRef}
         contentContainerStyle={styles.content}
-        onScroll={handleScroll}
-        onContentSizeChange={handleContentSizeChange}
-        onMomentumScrollEnd={saveProgress}
         scrollEventThrottle={100}
+        onScroll={handleScroll}
+        onScrollEndDrag={saveProgress}
+        onMomentumScrollEnd={saveProgress}
+        onLayout={(event) => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+          handleMeasured();
+        }}
+        onContentSizeChange={(_width, height) => {
+          contentHeight.current = height;
+          handleMeasured();
+        }}
       >
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 24, textAlign: 'center' }]}>
+        <T variant="title" align="center" color="accentText" style={styles.title}>
           {episode.title}
-        </Text>
-        <Text style={[
-          typography.bodyLg,
-          {
-            color: theme.onSurface,
-            textAlign: 'right',
-            lineHeight: fontSize * 2,
-            fontSize,
-            fontFamily: 'NotoNastaliqUrdu_400Regular'
-          }
-        ]}>
-          {episode.body}
-        </Text>
+        </T>
+        <View style={[styles.ornament, { backgroundColor: theme.secondary }]} />
+        <EpisodeBody
+          body={episode.body}
+          align={episode.text_align ?? 'right'}
+          fontSize={fontSize}
+          color={theme.onSurface}
+          layoutIsRTL={isRTL}
+        />
       </ScrollView>
 
-      {/* Bottom Nav */}
-      <View style={[styles.bottomNav, { borderTopColor: theme.outlineVariant }]}>
-        <Pressable
-          style={[styles.navButton, !prevId && styles.navButtonDisabled]}
-          onPress={() => prevId && router.replace(`/read/${prevId}` as any)}
-          disabled={!prevId}
-          hitSlop={8}
-        >
-          <ChevronRight size={24} color={prevId ? theme.onSurface : theme.outlineVariant} />
-          <Text style={[typography.labelSm, { color: prevId ? theme.onSurfaceVariant : theme.outlineVariant }]}>پچھلا</Text>
-        </Pressable>
-        <Pressable
-          style={styles.navButton}
-          onPress={() => updateFontSize(Math.min(fontSize + 2, 28))}
-          hitSlop={8}
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>A+</Text>
-        </Pressable>
-        <Pressable
-          style={styles.navButton}
-          onPress={() => updateFontSize(Math.max(fontSize - 2, 14))}
-          hitSlop={8}
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>A-</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.navButton, !nextId && styles.navButtonDisabled]}
-          onPress={() => nextId && router.replace(`/read/${nextId}` as any)}
-          disabled={!nextId}
-          hitSlop={8}
-        >
-          <ChevronLeft size={24} color={nextId ? theme.onSurface : theme.outlineVariant} />
-          <Text style={[typography.labelSm, { color: nextId ? theme.onSurfaceVariant : theme.outlineVariant }]}>اگلا</Text>
-        </Pressable>
+      <View style={{ paddingBottom: 10 + insets.bottom, paddingTop: 6 }}>
+        <View style={[styles.controls, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+          <Tappable
+            style={[styles.navButton, !prevId && styles.disabled]}
+            onPress={() => router.replace(`/read/${prevId}`)}
+            disabled={!prevId}
+          >
+            <PreviousIcon size={20} color={theme.accentText} />
+            <T variant="caption" numberOfLines={1} style={styles.navLabel}>
+              {s.reader.previous}
+            </T>
+          </Tappable>
+          <IconButton onPress={decrease} label={s.reader.smaller}>
+            <AArrowDown size={20} color={theme.accentText} />
+          </IconButton>
+          <IconButton onPress={increase} label={s.reader.larger}>
+            <AArrowUp size={20} color={theme.accentText} />
+          </IconButton>
+          <Tappable
+            style={[styles.navButton, !nextId && styles.disabled]}
+            onPress={() => router.replace(`/read/${nextId}`)}
+            disabled={!nextId}
+          >
+            <T variant="caption" align={isRTL ? 'left' : 'right'} numberOfLines={1} style={styles.navLabel}>
+              {s.reader.next}
+            </T>
+            <NextIcon size={20} color={theme.accentText} />
+          </Tappable>
+        </View>
       </View>
     </View>
   );
 }
 
+interface EpisodeBodyProps {
+  body: string;
+  align: TextAlignment;
+  fontSize: number;
+  color: string;
+  layoutIsRTL: boolean;
+}
+
+// Memoised and split by paragraph: scrolling updates the progress bar many times a
+// second, and laying out a whole long episode each time would make it stutter.
+const EpisodeBody = memo(function EpisodeBody({ body, align, fontSize, color, layoutIsRTL }: EpisodeBodyProps) {
+  const style = [
+    urduTextStyle(fontSize, 'NotoNastaliqUrdu_400Regular'),
+    styles.paragraph,
+    { color, textAlign: alignTo(align, layoutIsRTL) },
+  ];
+  return (
+    <>
+      {body.split(/\r?\n/).map((paragraph, index) => (
+        <Text key={index} style={style} allowFontScaling={false}>
+          {rightToLeft(align === 'right' ? protectSwings(paragraph) : paragraph)}
+        </Text>
+      ))}
+    </>
+  );
+});
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  centerState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  topBar: { flexDirection: 'row', alignItems: 'center', padding: 12, borderBottomWidth: 1 },
   progressTrack: { height: 3, overflow: 'hidden' },
-  progressBar: { height: '100%' },
-  content: { padding: 24, paddingBottom: 40 },
-  bottomNav: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', padding: 12, borderTopWidth: 1 },
-  navButton: { alignItems: 'center', padding: 4 },
-  navButtonDisabled: { opacity: 0.5 }
+  content: { paddingTop: 24, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  title: { paddingHorizontal: 24 },
+  ornament: { width: 56, height: 2, borderRadius: radius.pill, alignSelf: 'center', marginTop: 16, marginBottom: 28 },
+  paragraph: { writingDirection: 'rtl', paddingHorizontal: 24 },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    padding: 8,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  navButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: 6 },
+  navLabel: { flex: 1 },
+  disabled: { opacity: 0.35 },
 });

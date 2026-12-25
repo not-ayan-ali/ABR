@@ -8,7 +8,8 @@
 
 ## 2. Key Product Rules & Non-Goals
 - **Key Product Rules:**
-  - Readers never see login/signup/email prompts. A one-time name prompt occurs on first launch and saves locally/remotely against device ID.
+  - Readers never see login/signup/email prompts. First launch asks three questions (name, language, theme); the name is saved locally and remotely against the device ID. A guided tour then plays once on Home.
+  - The interface is in Urdu (default) or English, chosen in onboarding or Settings. The novels stay in Urdu. The bottom bar starts with Home on the left in both languages.
   - Episode order is automatic (by creation/publish order) — no manual reordering in v1.
   - Reader ratings are editable (one rating per device per novel, upserted on subsequent submissions).
   - Theme switching supports both Dark mode (default navy) and Light mode ("book paper" warm cream), controllable via Settings and defaulting to system theme.
@@ -20,7 +21,7 @@
 
 ## 3. Tech Stack & Architecture
 - **Backend & Database:** Supabase (PostgreSQL + File Storage on free tier).
-- **Mobile App (`abr-mobile`):** React Native + Expo (Expo Router), RTL layout forced globally, Noto Nastaliq Urdu for Urdu text, Inter for UI metadata/labels.
+- **Mobile App (`abr-mobile`):** React Native + Expo (Expo Router), layout direction set from the chosen language on the root view (not React Native's `I18nManager`), Noto Nastaliq Urdu for Urdu text, Playfair Display and Inter for English. All text goes through `src/components/T.tsx`, which keeps Android from cutting off Nastaliq letters.
 - **Admin Panel (`abr-admin`):** React (web) + Vite + TypeScript, English/LTR interface, Inter font, Recharts for analytics.
 
 ## 4. Design System Summary
@@ -35,15 +36,16 @@
   - Surfaces: `#efe8d8`, `#e7ded0`
   - Text: `#2a2418`, Variant: `#6b6255`
   - Gold Accent (Antique Gold): `#c5a059`
-- **Shape & Elevation Rules:**
-  - NO shadows, NO blur, NO glassmorphism.
-  - Depth shown via surface container tiers + 1px solid borders (`outline-variant` or gold accent when active).
-  - Small corner radius everywhere: 4px–6px. Never use fully-rounded "pill" shapes (even for tags/chips).
+- **Shape & Elevation Rules** (changed by the owner in December 2026; these replace the original square, flat design):
+  - Rounded corners everywhere: 10, 16 or 24px (`src/theme/layout.ts`), and full pills for chips, badges and icon buttons.
+  - Depth from surface container tiers and hairline borders. Blur only for cover backdrops and behind the guided tour; a shadow only under the cover on Novel Details.
+  - Motion is short and quiet: the start animation, buttons that sink slightly, lists that fade in.
   - Thin line icons (Material Symbols Outlined weight 1-1.5px), filled only when toggled active.
 
 ## 5. Data Model Summary (Supabase)
 - `novels`: id, title, author, synopsis, cover_image_url, category, age_rating, status, created_at, updated_at
-- `episodes`: id, novel_id, title, "order", body, status, published_at, created_at, updated_at
+- `admins`: user_id, created_at (who may manage content; being signed in is not enough)
+- `episodes`: id, novel_id, title, "order", body, text_align, status, published_at, created_at, updated_at
 - `favorites`: id, device_id, novel_id, created_at (unique constraint on device_id + novel_id)
 - `readers`: device_id, username, created_at
 - `reading_progress`: id, device_id, episode_id, progress_percent, scroll_position, last_read_at (unique on device_id + episode_id)
@@ -79,3 +81,5 @@ All screen designs reside in `stitch_abr_premium_urdu_reader/`:
   - **Group C (Data Correctness & Error Handling):** Handled Supabase write errors with Urdu error messages, trimmed names and added `maxLength={40}`, used `.maybeSingle()` for optional lookups, fixed `onConflict` comma-space strings, and secured device ID with `Crypto.randomUUID()`.
   - **Group D (First-Launch RTL):** Added first-launch reload mechanism using `expo-updates` to ensure RTL layout applies immediately on fresh install.
   - **Group E (Security Hardening):** Configured Supabase `x-device-id` header injection in `supabase.ts` and updated `schema.sql` RLS policies and `novel_rating_summaries` view to scope user data to device ID.
+  - Superseded in December 2026: direction now follows the language setting, with no reload.
+- **December 2026 audit:** See `AUDIT.md` for the full list of problems fixed and what remains. It also added `abr-website`, the landing page from the PRD.

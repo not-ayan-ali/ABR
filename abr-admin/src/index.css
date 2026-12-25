@@ -3,11 +3,11 @@
 @theme {
   --color-bg-app: #08122d;
   --color-surface: #08122d;
-  --color-surface-lowest: #040c28;
-  --color-surface-low: #111a36;
+  --color-surface-container-lowest: #040c28;
+  --color-surface-container-low: #111a36;
   --color-surface-container: #151e3a;
-  --color-surface-high: #202945;
-  --color-surface-highest: #2b3451;
+  --color-surface-container-high: #202945;
+  --color-surface-container-highest: #2b3451;
   --color-surface-bright: #2f3856;
   --color-on-surface: #dce1ff;
   --color-on-surface-variant: #c6c6ce;
@@ -20,10 +20,18 @@
   --color-secondary-container: #604403;
   --color-error: #ffb4ab;
   --color-on-error: #690005;
+
+  --font-sans: 'Inter', sans-serif;
+  --font-urdu: 'Noto Nastaliq Urdu', serif;
 }
 
 body {
   background-color: #08122d;
   color: #dce1ff;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Nastaliq needs tall lines, or its marks overlap and get clipped */
+.font-urdu {
+  line-height: 2;
 }

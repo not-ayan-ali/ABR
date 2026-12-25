@@ -1,122 +1,120 @@
-import { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, Image, Pressable, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
-import { supabase } from '../../src/lib/supabase';
-import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
+import { useCallback, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Heart } from 'lucide-react-native';
+import { NovelRow } from '../../src/components/NovelRow';
+import { EmptyState, ErrorState, LoadingState } from '../../src/components/States';
+import { T } from '../../src/components/T';
+import { IconButton } from '../../src/components/TopBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { getDeviceId } from '../../src/lib/deviceId';
-import { Heart, BookOpen } from 'lucide-react-native';
+import { showSaveFailed } from '../../src/lib/messages';
+import { supabase } from '../../src/lib/supabase';
+import { SCREEN_PADDING } from '../../src/theme/layout';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import type { Novel } from '../../src/types';
+
+type FavoriteNovel = Novel & { favoriteId: string };
 
 export default function FavoritesScreen() {
-  const [favorites, setFavorites] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteNovel[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const { theme } = useTheme();
+  const { s } = useLanguage();
   const router = useRouter();
 
-  const fetchFavorites = async () => {
+  const fetchFavorites = useCallback(async () => {
     try {
-      setError(false);
-      const deviceId = await getDeviceId();
       const { data, error: fetchError } = await supabase
         .from('favorites')
         .select('id, novels(*)')
-        .eq('device_id', deviceId);
-      if (fetchError) {
-        setError(true);
-        setFavorites([]);
-      } else {
-        setFavorites((data || []).map((item: any) => ({ ...item.novels, favoriteId: item.id })).filter((n) => n.id));
-      }
-    } catch (e) {
+        .eq('device_id', await getDeviceId())
+        .order('created_at', { ascending: false });
+      if (fetchError) throw fetchError;
+      // The novel is null once the writer has unpublished it
+      setFavorites(
+        (data as any[]).filter((row) => row.novels).map((row) => ({ ...row.novels, favoriteId: row.id }))
+      );
+      setError(false);
+    } catch {
       setError(true);
-      setFavorites([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    fetchFavorites();
   }, []);
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await fetchFavorites();
-  }, []);
+  // Refetch on focus: favorites are added from the Novel Details screen
+  useFocusEffect(
+    useCallback(() => {
+      fetchFavorites();
+    }, [fetchFavorites])
+  );
 
   const handleUnfavorite = async (favoriteId: string) => {
-    await supabase.from('favorites').delete().eq('id', favoriteId);
-    setFavorites((prev) => prev.filter((n) => n.favoriteId !== favoriteId));
+    try {
+      const { error: deleteError } = await supabase.from('favorites').delete().eq('id', favoriteId);
+      if (deleteError) throw deleteError;
+      setFavorites((prev) => prev.filter((novel) => novel.favoriteId !== favoriteId));
+    } catch {
+      showSaveFailed(s);
+    }
   };
 
-  if (loading && !refreshing) {
+  if (loading) return <LoadingState />;
+  if (error && favorites.length === 0) {
     return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.secondary} />
-      </View>
+      <ErrorState
+        onRetry={() => {
+          setLoading(true);
+          fetchFavorites();
+        }}
+      />
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={styles.container}>
+      <T variant="title" style={styles.heading}>
+        {s.favorites.title}
+      </T>
       <FlatList
         data={favorites}
         keyExtractor={(item) => item.id}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
-        renderItem={({ item }) => (
-          <Pressable
-            style={[styles.card, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-            onPress={() => router.push(`/novel/${item.id}` as any)}
-          >
-            {item.cover_image_url ? (
-              <Image source={{ uri: item.cover_image_url }} style={styles.cover} />
-            ) : (
-              <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainerHigh }]}>
-                <BookOpen size={24} color={theme.secondary} />
-              </View>
-            )}
-            <View style={styles.info}>
-              <Text style={[typography.labelMd, { color: theme.onSurface }]}>{item.title}</Text>
-              <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>{item.author}</Text>
-            </View>
-            <Pressable
-              onPress={() => handleUnfavorite(item.favoriteId)}
-              style={styles.heartButton}
-              hitSlop={8}
-            >
-              <Heart size={20} color={theme.secondary} fill={theme.secondary} />
-            </Pressable>
-          </Pressable>
-        )}
-        ListEmptyComponent={
-          error ? (
-            <View style={styles.centerState}>
-              <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-                لوڈ نہیں ہو سکا، دوبارہ کوشش کریں۔
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.centerState}>
-              <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-                کوئی پسندیدہ ناول موجود نہیں ہے۔
-              </Text>
-            </View>
-          )
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchFavorites();
+            }}
+            tintColor={theme.secondary}
+          />
         }
+        renderItem={({ item }) => (
+          <NovelRow
+            title={item.title}
+            subtitle={item.author}
+            coverUrl={item.cover_image_url}
+            onPress={() => router.push(`/novel/${item.id}`)}
+            action={
+              <IconButton onPress={() => handleUnfavorite(item.favoriteId)} label={s.favorites.remove}>
+                <Heart size={20} color={theme.secondary} fill={theme.secondary} />
+              </IconButton>
+            }
+          />
+        )}
+        ListEmptyComponent={<EmptyState message={s.favorites.empty} icon={Heart} />}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  centerState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 60 },
-  card: { flexDirection: 'row', marginBottom: 12, borderRadius: 6, borderWidth: 1, overflow: 'hidden', alignItems: 'center' },
-  cover: { width: 60, height: 80 },
-  coverPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  info: { padding: 8, justifyContent: 'center', flex: 1 },
-  heartButton: { padding: 12 }
+  container: { flex: 1, paddingHorizontal: SCREEN_PADDING, paddingTop: 12 },
+  heading: { marginBottom: 16 },
+  list: { flexGrow: 1, paddingBottom: 16 },
 });

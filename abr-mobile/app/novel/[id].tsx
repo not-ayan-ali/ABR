@@ -1,256 +1,302 @@
-import { useState, useEffect } from 'react';
-import { View, Text, Image, Pressable, ScrollView, StyleSheet, ActivityIndicator, I18nManager } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase } from '../../src/lib/supabase';
-import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Heart, Star } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurredCover } from '../../src/components/BlurredCover';
+import { Button } from '../../src/components/Button';
+import { Cover } from '../../src/components/Cover';
+import { ErrorState, LoadingState } from '../../src/components/States';
+import { T } from '../../src/components/T';
+import { Tappable } from '../../src/components/Tappable';
+import { IconButton, TopBar } from '../../src/components/TopBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
+import { categoryLabel } from '../../src/lib/categories';
 import { getDeviceId } from '../../src/lib/deviceId';
-import { Heart, Star, ArrowLeft, ArrowRight, BookOpen } from 'lucide-react-native';
+import { showSaveFailed } from '../../src/lib/messages';
+import { progressSaved } from '../../src/lib/progress';
+import { supabase } from '../../src/lib/supabase';
+import { radius, SCREEN_PADDING } from '../../src/theme/layout';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import type { Novel } from '../../src/types';
+
+const STARS = [1, 2, 3, 4, 5];
+
+interface RatingSummary {
+  average: number;
+  count: number;
+}
+
+// Row-level security only shows a reader their own rating, so the public average
+// has to come from this view rather than from the ratings table.
+const fetchRatingSummary = async (novelId: string): Promise<RatingSummary> => {
+  const { data, error } = await supabase
+    .from('novel_rating_summaries')
+    .select('avg_rating, rating_count')
+    .eq('novel_id', novelId)
+    .maybeSingle();
+  if (error) throw error;
+  return { average: data?.avg_rating ?? 0, count: data?.rating_count ?? 0 };
+};
 
 export default function NovelDetails() {
-  const { id } = useLocalSearchParams();
-  const [novel, setNovel] = useState<any>(null);
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [userRating, setUserRating] = useState(0);
-  const [avgRating, setAvgRating] = useState(0);
-  const [ratingCount, setRatingCount] = useState(0);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [novel, setNovel] = useState<Novel | null>(null);
+  const [episodeCount, setEpisodeCount] = useState(0);
   const [firstEpisodeId, setFirstEpisodeId] = useState<string | null>(null);
   const [lastReadEpisodeId, setLastReadEpisodeId] = useState<string | null>(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [userRating, setUserRating] = useState(0);
+  const [ratings, setRatings] = useState<RatingSummary>({ average: 0, count: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
   const { theme } = useTheme();
+  const { s } = useLanguage();
   const router = useRouter();
-  const BackIcon = I18nManager.isRTL ? ArrowRight : ArrowLeft;
+  const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-    fetchNovel();
-  }, [id]);
-
-  const fetchNovel = async () => {
+  const load = useCallback(async () => {
     try {
-      setError(false);
-      setLoading(true);
-      const { data, error: fetchError } = await supabase.from('novels').select('*').eq('id', id).single();
-      if (fetchError) {
-        setError(true);
-      } else {
-        setNovel(data);
-      }
-
+      await progressSaved();
       const deviceId = await getDeviceId();
+      const [novelResult, episodes, favorite, myRating, summary] = await Promise.all([
+        supabase.from('novels').select('*').eq('id', id).single(),
+        supabase
+          .from('episodes')
+          .select('id')
+          .eq('novel_id', id)
+          .eq('status', 'published')
+          .order('order', { ascending: true }),
+        supabase.from('favorites').select('id').eq('novel_id', id).eq('device_id', deviceId).maybeSingle(),
+        supabase.from('ratings').select('rating').eq('novel_id', id).eq('device_id', deviceId).maybeSingle(),
+        fetchRatingSummary(id),
+      ]);
+      const failed = novelResult.error || episodes.error || favorite.error || myRating.error;
+      if (failed) throw failed;
 
-      // Published episodes in order, to pick the Start/Continue Reading target
-      const { data: episodesData } = await supabase
-        .from('episodes')
-        .select('id')
-        .eq('novel_id', id)
-        .eq('status', 'published')
-        .order('order', { ascending: true });
-      const episodeIds = (episodesData || []).map((e: any) => e.id);
-      if (episodeIds.length > 0) setFirstEpisodeId(episodeIds[0]);
+      // Inner join, so only progress on this novel's visible episodes comes back
+      const { data: lastRead, error: progressError } = await supabase
+        .from('reading_progress')
+        .select('episode_id, episodes!inner(novel_id)')
+        .eq('device_id', deviceId)
+        .eq('episodes.novel_id', id)
+        .order('last_read_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (progressError) throw progressError;
 
-      // Most recent reading progress for this novel on this device
-      if (episodeIds.length > 0) {
-        const { data: progressData } = await supabase
-          .from('reading_progress')
-          .select('episode_id')
-          .eq('device_id', deviceId)
-          .in('episode_id', episodeIds)
-          .order('last_read_at', { ascending: false })
-          .limit(1);
-        if (progressData && progressData.length > 0) {
-          setLastReadEpisodeId(progressData[0].episode_id);
-        }
-      }
-
-      const { data: fav } = await supabase.from('favorites').select('*').eq('novel_id', id).eq('device_id', deviceId).maybeSingle();
-      setIsFavorite(!!fav);
-
-      const { data: myRating } = await supabase.from('ratings').select('rating').eq('novel_id', id).eq('device_id', deviceId).maybeSingle();
-      if (myRating) setUserRating(myRating.rating);
-
-      const { data: allRatings } = await supabase.from('ratings').select('rating').eq('novel_id', id);
-      if (allRatings && allRatings.length > 0) {
-        const sum = allRatings.reduce((acc: number, r: any) => acc + r.rating, 0);
-        setAvgRating(Math.round((sum / allRatings.length) * 10) / 10);
-        setRatingCount(allRatings.length);
-      }
-    } catch (e) {
+      setNovel(novelResult.data as Novel);
+      setEpisodeCount(episodes.data!.length);
+      setFirstEpisodeId(episodes.data![0]?.id ?? null);
+      setLastReadEpisodeId(lastRead?.episode_id ?? null);
+      setIsFavorite(!!favorite.data);
+      setUserRating(myRating.data?.rating ?? 0);
+      setRatings(summary);
+      setError(false);
+    } catch {
       setError(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  // Refetch on focus so the button says "continue" after coming back from reading
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const toggleFavorite = async () => {
+    setSavingFavorite(true);
     try {
       const deviceId = await getDeviceId();
-      if (isFavorite) {
-        const { error } = await supabase.from('favorites').delete().eq('novel_id', id).eq('device_id', deviceId);
-        if (error) {
-          alert('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
-          return;
-        }
-      } else {
-        const { error } = await supabase.from('favorites').insert({ novel_id: id, device_id: deviceId });
-        if (error) {
-          alert('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
-          return;
-        }
-      }
+      const { error: saveError } = isFavorite
+        ? await supabase.from('favorites').delete().eq('novel_id', id).eq('device_id', deviceId)
+        : await supabase
+            .from('favorites')
+            .upsert({ novel_id: id, device_id: deviceId }, { onConflict: 'device_id,novel_id' });
+      if (saveError) throw saveError;
       setIsFavorite(!isFavorite);
-    } catch (e) {
-      alert('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
+    } catch {
+      showSaveFailed(s);
+    } finally {
+      setSavingFavorite(false);
     }
   };
 
   const handleRate = async (rating: number) => {
     try {
-      const deviceId = await getDeviceId();
-      const { error } = await supabase.from('ratings').upsert({
-        device_id: deviceId,
-        novel_id: id,
-        rating,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'device_id,novel_id' });
-      if (error) {
-        alert('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
-        return;
-      }
+      const { error: saveError } = await supabase
+        .from('ratings')
+        .upsert({ device_id: await getDeviceId(), novel_id: id, rating }, { onConflict: 'device_id,novel_id' });
+      if (saveError) throw saveError;
       setUserRating(rating);
-      fetchNovel();
-    } catch (e) {
-      alert('محفوظ نہیں ہو سکا، دوبارہ کوشش کریں۔');
+    } catch {
+      showSaveFailed(s);
+      return;
     }
+    // The rating is saved at this point; a stale average is not worth an error
+    fetchRatingSummary(id).then(setRatings, () => {});
   };
 
-  if (loading) {
+  if (loading) return <LoadingState />;
+  if (error && !novel) {
     return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.secondary} />
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <TopBar />
+        <ErrorState
+          onRetry={() => {
+            setLoading(true);
+            load();
+          }}
+        />
       </View>
     );
   }
+  if (!novel) return null;
 
-  if (error || !novel) {
-    return (
-      <View style={[styles.centerState, { backgroundColor: theme.background }]}>
-        <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: 'center' }]}>
-          لوڈ نہیں ہو سکا، دوبارہ کوشش کریں۔
-        </Text>
-      </View>
-    );
-  }
+  const startEpisodeId = lastReadEpisodeId ?? firstEpisodeId;
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
-          <BackIcon size={24} color={theme.onSurface} />
-        </Pressable>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={styles.backdrop}>
+        <BlurredCover uri={novel.cover_image_url} fadeTo={theme.background} fadeTop />
       </View>
-      {novel.cover_image_url ? (
-        <Image source={{ uri: novel.cover_image_url }} style={styles.cover} />
-      ) : (
-        <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: theme.surfaceContainer }]}>
-          <BookOpen size={48} color={theme.secondary} />
+      <TopBar
+        action={
+          <IconButton
+            onPress={toggleFavorite}
+            disabled={savingFavorite}
+            selected={isFavorite}
+            label={isFavorite ? s.favorites.remove : s.favorites.add}
+          >
+            <Heart size={20} color={theme.accentText} fill={isFavorite ? theme.accentText : 'transparent'} />
+          </IconButton>
+        }
+      />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}
+      >
+        <View style={styles.coverShadow}>
+          <Cover uri={novel.cover_image_url} style={styles.cover} iconSize={48} />
         </View>
-      )}
-      <View style={styles.content}>
-        <Text style={[typography.headlineLg, { color: theme.onSurface }]}>{novel.title}</Text>
-        <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, marginBottom: 8 }]}>{novel.author}</Text>
-
-        <View style={styles.badges}>
-          <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
-            <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>{novel.category}</Text>
-          </View>
-          <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
-            <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>{novel.age_rating}</Text>
-          </View>
-        </View>
+        <T variant="display" align="center">
+          {novel.title}
+        </T>
+        <T align="center" color="onSurfaceVariant" style={styles.author}>
+          {novel.author}
+        </T>
 
         <View style={styles.ratingRow}>
           <View style={styles.stars}>
-            {[1, 2, 3, 4, 5].map((star) => (
+            {STARS.map((star) => (
               <Star
                 key={star}
-                size={18}
-                color={theme.secondary}
-                fill={star <= Math.round(avgRating) ? theme.secondary : 'transparent'}
+                size={16}
+                color={theme.accentText}
+                fill={star <= Math.round(ratings.average) ? theme.accentText : 'transparent'}
               />
             ))}
           </View>
-          <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>
-            {avgRating} ({ratingCount})
-          </Text>
+          <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
+            {ratings.count > 0 ? `${ratings.average} (${ratings.count})` : s.novel.noRatings}
+          </T>
         </View>
 
-        <Text style={[typography.bodyLg, { color: theme.onSurface, marginBottom: 24 }]}>{novel.synopsis}</Text>
+        <View style={styles.badges}>
+          <Badge text={categoryLabel(novel.category, s)} />
+          {novel.age_rating ? <Badge text={novel.age_rating} /> : null}
+          <Badge text={s.novel.episodeCount(episodeCount)} />
+        </View>
 
-        <Pressable
-          style={[styles.button, { backgroundColor: theme.secondary }]}
-          onPress={() => {
-            const target = lastReadEpisodeId || firstEpisodeId;
-            if (target) {
-              router.push(`/read/${target}` as any);
-            } else {
-              router.push(`/novel/${id}/episodes` as any);
-            }
-          }}
-        >
-          <Text style={[typography.labelMd, { color: theme.onSecondary }]}>
-            {lastReadEpisodeId ? 'جاری رکھیں' : 'پڑھنا شروع کریں'}
-          </Text>
-        </Pressable>
+        {startEpisodeId ? (
+          <View style={styles.buttons}>
+            <Button
+              label={lastReadEpisodeId ? s.novel.continue : s.novel.start}
+              onPress={() => router.push(`/read/${startEpisodeId}`)}
+            />
+            <Button kind="outline" label={s.novel.allEpisodes} onPress={() => router.push(`/novel/${id}/episodes`)} />
+          </View>
+        ) : (
+          <T align="center" color="onSurfaceVariant" style={styles.buttons}>
+            {s.novel.noEpisodes}
+          </T>
+        )}
 
-        <Pressable
-          style={[styles.secondaryButton, { borderColor: theme.secondary }]}
-          onPress={() => router.push(`/novel/${id}/episodes` as any)}
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>
-            تمام اقساط دیکھیں
-          </Text>
-        </Pressable>
+        {novel.synopsis ? (
+          <View style={styles.section}>
+            <T variant="heading" style={styles.heading}>
+              {s.novel.synopsis}
+            </T>
+            <T align="content" color="onSurfaceVariant">
+              {novel.synopsis}
+            </T>
+          </View>
+        ) : null}
 
-        <Pressable style={styles.favButton} onPress={toggleFavorite}>
-          <Heart size={20} color={theme.secondary} fill={isFavorite ? theme.secondary : 'transparent'} />
-          <Text style={{ color: theme.secondary, marginLeft: 8 }}>
-            {isFavorite ? 'پسندیدہ ہے' : 'پسندیدہ میں شامل کریں'}
-          </Text>
-        </Pressable>
-
-        <View style={styles.rateSection}>
-          <Text style={[typography.labelMd, { color: theme.onSurface, marginBottom: 8 }]}>ریٹنگ دیں:</Text>
-          <View style={styles.stars}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <Pressable key={star} onPress={() => handleRate(star)} hitSlop={8}>
-                <Star
-                  size={28}
-                  color={theme.secondary}
-                  fill={star <= userRating ? theme.secondary : 'transparent'}
-                />
-              </Pressable>
+        <View style={[styles.rateCard, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+          <T variant="label" align="center">
+            {s.novel.yourRating}
+          </T>
+          <View style={styles.rateStars}>
+            {STARS.map((star) => (
+              <Tappable
+                key={star}
+                onPress={() => handleRate(star)}
+                style={styles.rateStar}
+                accessibilityLabel={s.novel.stars(star)}
+                accessibilityState={{ selected: star <= userRating }}
+              >
+                <Star size={28} color={theme.accentText} fill={star <= userRating ? theme.accentText : 'transparent'} />
+              </Tappable>
             ))}
           </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Badge({ text }: { text: string }) {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.badge, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+      <T variant="caption" align="center" color="onSurfaceVariant" numberOfLines={1}>
+        {text}
+      </T>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  centerState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  topBar: { paddingHorizontal: 16, paddingVertical: 8 },
-  cover: { width: '100%', height: 300 },
-  coverPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  content: { padding: 16 },
-  badges: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, borderWidth: 1 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  stars: { flexDirection: 'row', gap: 4 },
-  button: { padding: 16, borderRadius: 4, alignItems: 'center', marginBottom: 12 },
-  secondaryButton: { padding: 14, borderRadius: 4, borderWidth: 1, alignItems: 'center', marginBottom: 12 },
-  favButton: { flexDirection: 'row', alignItems: 'center', padding: 8, marginBottom: 16 },
-  rateSection: { marginTop: 8 }
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
+  content: { paddingHorizontal: SCREEN_PADDING, paddingTop: 8 },
+  coverShadow: {
+    alignSelf: 'center',
+    marginBottom: 22,
+    borderRadius: radius.md,
+    boxShadow: '0px 14px 34px rgba(0, 0, 0, 0.38)',
+  },
+  cover: { width: 184, borderRadius: radius.md },
+  author: { marginTop: 4 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 12 },
+  stars: { flexDirection: 'row', gap: 2 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 },
+  badge: {
+    minHeight: 38,
+    minWidth: 56,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  buttons: { gap: 12, marginTop: 24 },
+  section: { marginTop: 32 },
+  heading: { marginBottom: 8 },
+  rateCard: { marginTop: 32, padding: 18, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  rateStars: { flexDirection: 'row', justifyContent: 'center', marginTop: 4 },
+  rateStar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

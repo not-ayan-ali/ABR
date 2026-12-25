@@ -1,43 +1,23 @@
-import { Stack, router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../src/theme/ThemeProvider';
-import { typography } from '../src/theme/typography';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Button } from '../src/components/Button';
+import { T } from '../src/components/T';
+import { useLanguage } from '../src/i18n/LanguageProvider';
 
 export default function NotFoundScreen() {
-  const { theme } = useTheme();
+  const { s } = useLanguage();
+  const router = useRouter();
 
   return (
-    <>
-      <Stack.Screen options={{ title: 'صفحہ نہیں ملا' }} />
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface }]}>
-          یہ صفحہ موجود نہیں ہے۔
-        </Text>
-        <Pressable
-          onPress={() => router.replace('/(tabs)')}
-          style={[styles.link, { borderColor: theme.secondary }]}
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>
-            ہوم پر جائیں
-          </Text>
-        </Pressable>
-      </View>
-    </>
+    <View style={styles.container}>
+      <T variant="heading" align="center">
+        {s.notFound.title}
+      </T>
+      <Button label={s.notFound.home} onPress={() => router.replace('/(tabs)')} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-    gap: 24,
-  },
-  link: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 4,
-    borderWidth: 1,
-  },
+  container: { flex: 1, justifyContent: 'center', padding: 32, gap: 24 },
 });

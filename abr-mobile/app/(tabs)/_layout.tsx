@@ -1,53 +1,25 @@
 import { Tabs } from 'expo-router';
+import { TabBar } from '../../src/components/TabBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Home, Search, Heart, User } from 'lucide-react-native';
 
 export default function TabLayout() {
   const { theme } = useTheme();
+  const { isRTL } = useLanguage();
 
   return (
-    <Tabs screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: theme.secondary,
-      tabBarInactiveTintColor: theme.onSurfaceVariant,
-      tabBarStyle: {
-        backgroundColor: theme.surface,
-        borderTopWidth: 1,
-        borderTopColor: theme.outlineVariant,
-      },
-      tabBarLabelStyle: {
-        fontFamily: 'Inter_500Medium',
-        fontSize: 12,
-      },
-    }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'ہوم',
-          tabBarIcon: ({ color, size }: { color: string; size?: number }) => <Home size={size || 22} color={color} />
-        }}
-      />
-      <Tabs.Screen
-        name="search"
-        options={{
-          title: 'تلاش',
-          tabBarIcon: ({ color, size }: { color: string; size?: number }) => <Search size={size || 22} color={color} />
-        }}
-      />
-      <Tabs.Screen
-        name="favorites"
-        options={{
-          title: 'پسندیدہ',
-          tabBarIcon: ({ color, size }: { color: string; size?: number }) => <Heart size={size || 22} color={color} />
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'پروفائل',
-          tabBarIcon: ({ color, size }: { color: string; size?: number }) => <User size={size || 22} color={color} />
-        }}
-      />
+    <Tabs
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade',
+        sceneStyle: { backgroundColor: theme.background, direction: isRTL ? 'rtl' : 'ltr' },
+      }}
+    >
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="search" />
+      <Tabs.Screen name="favorites" />
+      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }

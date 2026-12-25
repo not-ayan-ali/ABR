@@ -1,50 +1,15 @@
-import { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Feather } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useTheme } from '../src/theme/ThemeProvider';
-import { typography } from '../src/theme/typography';
+import { useEffect, useState } from 'react';
+import { Redirect } from 'expo-router';
+import { isOnboarded } from '../src/lib/profile';
 
-export default function SplashScreen() {
-  const router = useRouter();
-  const { theme } = useTheme();
+/** Decides where to begin, behind the start animation. */
+export default function Index() {
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const checkUser = async () => {
-      // Small delay to show the splash
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      const username = await AsyncStorage.getItem('username');
-      if (username) {
-        router.replace('/(tabs)');
-      } else {
-        router.replace('/name-prompt');
-      }
-    };
-    checkUser();
+    isOnboarded().then(setOnboarded, () => setOnboarded(false));
   }, []);
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.logoMark, { borderColor: theme.secondary }]}>
-        <Feather size={44} color={theme.secondary} />
-      </View>
-      <Text style={[typography.headlineXl, { color: theme.secondary }]}>
-        ABR
-      </Text>
-    </View>
-  );
+  if (onboarded === null) return null;
+  return <Redirect href={onboarded ? '/(tabs)' : '/onboarding'} />;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  logoMark: {
-    width: 88,
-    height: 88,
-    borderRadius: 8,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});

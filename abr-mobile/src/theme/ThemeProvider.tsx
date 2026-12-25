@@ -21,7 +21,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const systemColorScheme = useColorScheme()
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('dark')
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system')
 
   useEffect(() => {
     AsyncStorage.getItem('abr_theme_mode').then((saved) => {

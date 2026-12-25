@@ -1,0 +1,78 @@
+name: Test APK
+
+# Builds an installable Android APK for testing. It is signed with the shared debug
+# key, so it is not for the Play Store; use EAS (see the README) for that.
+#
+# With the repository variables EXPO_PUBLIC_SUPABASE_URL and
+# EXPO_PUBLIC_SUPABASE_ANON_KEY set (Settings > Secrets and variables > Actions >
+# Variables), the APK is "abr-test-apk" and uses that project. Both values end up
+# inside every copy of the app, so they are not secrets. Without them, the APK is
+# "abr-preview-apk", which runs on built-in sample novels.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['abr-mobile/**', '.github/workflows/test-apk.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: abr-mobile
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_PRIVACY_POLICY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_POLICY_URL }}
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - name: Choose real or sample data
+        id: config
+        working-directory: .
+        run: |
+          if [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "name=abr-test" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=abr-preview" >> "$GITHUB_OUTPUT"
+            echo "EXPO_PUBLIC_DEMO=1" >> "$GITHUB_ENV"
+            echo "::notice::The Supabase variables are not set, so this APK runs on sample data."
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: abr-mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: abr-mobile/android
+        # Expo's template gives Gradle 2 GB, which is tight for a release build. The
+        # APK is 64-bit ARM only (nearly every phone since 2017), which halves the
+        # native compiling, and skips Android's release lint, which only matters
+        # for the store build that EAS makes.
+        run: >
+          ./gradlew assembleRelease --no-daemon --console=plain
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          -PreactNativeArchitectures=arm64-v8a
+          -x lintVitalRelease
+      - run: mv android/app/build/outputs/apk/release/app-release.apk ${{ steps.config.outputs.name }}.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.config.outputs.name }}-apk
+          path: abr-mobile/${{ steps.config.outputs.name }}.apk
+          if-no-files-found: error
+          retention-days: 30

@@ -15,7 +15,14 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundColor": "#08122d"
       },
-      "package": "com.abr.novelreader"
+      "package": "com.abr.novelreader",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "bundler": "metro",
