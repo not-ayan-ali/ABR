@@ -1,0 +1,93 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- takeScreenshot: 00-launch-a
+- takeScreenshot: 00-launch-b
+- extendedWaitUntil: { visible: "نام.لکھیں", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 01-name
+- tapOn: "نام.لکھیں"
+- inputText: "Ayan"
+- hideKeyboard
+- tapOn: "آگے"
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "آگے"
+- tapOn: "لائٹ"
+- tapOn: "پڑھنا.شروع.کریں"
+- extendedWaitUntil: { visible: "چھوڑیں", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 02-tour
+- tapOn: "چھوڑیں"
+- takeScreenshot: 03-home
+- extendedWaitUntil: { visible: "تازہ.ترین.ناول", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 04-slide
+- swipe: { start: "50%, 75%", end: "50%, 30%" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 05-home-buttons
+- tapOn: "مختصر.تحریریں"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 06-shorts
+- tapOn: ".*بارش کی دستک.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- extendedWaitUntil: { visible: ".*پوائنٹس.*", timeout: 12000, optional: true }
+- takeScreenshot: 07-poem
+- tapOn: "واپس"
+- tapOn: { text: ".*اطلاعات.*" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 08-notifications
+- tapOn: ".*آخری.چراغ.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 09-book
+- tapOn: "پڑھنا.شروع.کریں"
+- extendedWaitUntil: { visible: "اگلا صفحہ", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 10-cover
+- tapOn: "اگلا صفحہ"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 11-page1
+- swipe: { start: "20%, 50%", end: "85%, 50%", duration: 400 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 12-page2-swiped
+- tapOn: { point: "20%, 45%" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 13-page3-tapped
+- swipe: { start: "80%, 50%", end: "15%, 50%", duration: 400 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 14-page2-back
+- tapOn: "حروف بڑے کریں"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 15-bigger
+- repeat:
+    times: 8
+    commands:
+      - tapOn: { text: "اگلا صفحہ", optional: true }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 16-later
+- tapOn: "واپس"
+- waitForAnimationToEnd: { timeout: 1500 }
+- swipe: { start: "50%, 80%", end: "50%, 15%" }
+- swipe: { start: "50%, 80%", end: "50%, 15%" }
+- tapOn: "مصنف.کے.بارے.میں"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 17-writer
+- swipe: { start: "50%, 80%", end: "50%, 15%" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 18-writer-end
+- repeat:
+    times: 3
+    commands:
+      - tapOn: { text: "واپس", optional: true }
+      - waitForAnimationToEnd: { timeout: 1000 }
+- tapOn: { point: "87%, 93%" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 19-profile
+- swipe: { start: "50%, 75%", end: "50%, 30%" }
+- tapOn: "پوائنٹس.اور.درجے"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 20-rewards
+- pressKey: Home
+- swipe: { start: "50%, 80%", end: "50%, 20%" }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 21-app-icon

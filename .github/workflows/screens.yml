@@ -1,0 +1,57 @@
+name: Android screens
+
+# Temporary check: walks through the preview app on an Android emulator and prints
+# each screenshot into the log as base64.
+
+on:
+  pull_request:
+    paths: ['abr-mobile/**', '.github/workflows/screens.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: after, scale: 1.2 }
+          - { version: after, scale: 1.5 }
+    env:
+      EXPO_PUBLIC_DEMO: 1
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: abr-mobile/package-lock.json }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npx expo prebuild --platform android --no-install
+        working-directory: abr-mobile
+      - run: >
+          ./gradlew assembleRelease --no-daemon --console=plain
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          -PreactNativeArchitectures=x86_64 -x lintVitalRelease
+        working-directory: abr-mobile/android
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: FONT_SCALE=${{ matrix.scale }} bash .github/screens.sh
