@@ -1,15 +1,18 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Check } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState, ErrorState, LoadingState } from '../../../src/components/States';
+import { T } from '../../../src/components/T';
+import { Tappable } from '../../../src/components/Tappable';
 import { TopBar } from '../../../src/components/TopBar';
+import { useLanguage } from '../../../src/i18n/LanguageProvider';
 import { getDeviceId } from '../../../src/lib/deviceId';
 import { progressSaved } from '../../../src/lib/progress';
-import { urduAlign } from '../../../src/lib/rtl';
 import { supabase } from '../../../src/lib/supabase';
+import { radius, SCREEN_PADDING } from '../../../src/theme/layout';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { typography } from '../../../src/theme/typography';
 import type { EpisodeSummary } from '../../../src/types';
 
 const READ_THRESHOLD_PERCENT = 95;
@@ -21,6 +24,7 @@ export default function EpisodesList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const { theme } = useTheme();
+  const { s } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -77,30 +81,34 @@ export default function EpisodesList() {
         data={episodes}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, { paddingBottom: 16 + insets.bottom }]}
-        ListEmptyComponent={<EmptyState message="ابھی کوئی قسط شائع نہیں ہوئی ہے۔" />}
+        ListEmptyComponent={<EmptyState message={s.novel.noEpisodes} />}
         renderItem={({ item }) => {
           const isRead = readEpisodeIds.has(item.id);
           return (
-            <Pressable
-              accessibilityRole="button"
+            <Tappable
               style={[styles.item, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
               onPress={() => router.push(`/read/${item.id}`)}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={[typography.labelSm, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}>
-                  #{item.order}
-                  {item.published_at ? ` · ${new Date(item.published_at).toLocaleDateString('en-GB')}` : ''}
-                </Text>
+              <View style={[styles.number, { backgroundColor: isRead ? theme.secondary : theme.accentSoft }]}>
+                {isRead ? (
+                  <Check size={18} color={theme.onSecondary} strokeWidth={2.5} accessibilityLabel={s.novel.finished} />
+                ) : (
+                  <T variant="label" align="center" color="accentText">
+                    {item.order}
+                  </T>
+                )}
               </View>
-              {isRead && (
-                <View style={[styles.readBadge, { borderColor: theme.secondary }]}>
-                  <Text style={[typography.urduSm, { color: theme.secondary }]}>پڑھ لیا</Text>
-                </View>
-              )}
-            </Pressable>
+              <View style={styles.info}>
+                <T variant="label" numberOfLines={1}>
+                  {item.title}
+                </T>
+                {item.published_at ? (
+                  <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
+                    {new Date(item.published_at).toLocaleDateString('en-GB')}
+                  </T>
+                ) : null}
+              </View>
+            </Tappable>
           );
         }}
       />
@@ -109,22 +117,25 @@ export default function EpisodesList() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <TopBar title="اقساط" />
+      <TopBar title={s.novel.allEpisodes} />
       {renderList()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, flexGrow: 1 },
+  list: { paddingHorizontal: SCREEN_PADDING, paddingTop: 12, flexGrow: 1 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: 14,
+    minHeight: 76,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     marginBottom: 12,
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  readBadge: { paddingHorizontal: 10, borderRadius: 4, borderWidth: 1 },
+  number: { width: 42, height: 42, borderRadius: radius.pill, justifyContent: 'center', alignItems: 'center' },
+  info: { flex: 1 },
 });

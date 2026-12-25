@@ -1,16 +1,10 @@
-// The admin panel stores categories in English; readers see them in Urdu.
-const CATEGORY_LABELS: Record<string, string> = {
-  Romance: 'رومانوی',
-  Mystery: 'پراسرار',
-  Drama: 'ڈرامہ',
-  Historical: 'تاریخی',
-  Fantasy: 'تصوراتی',
-};
+import { Strings, STRINGS } from '../i18n/strings';
 
-export const CATEGORIES = Object.keys(CATEGORY_LABELS);
+// Stored in English by the admin panel; shown in the reader's language
+export const CATEGORIES = Object.keys(STRINGS.en.categories);
 
-export const categoryLabel = (category: string) => CATEGORY_LABELS[category] ?? category;
+export const categoryLabel = (category: string, s: Strings) => s.categories[category] ?? category;
 
 /** Stored category names whose Urdu label contains the given text. */
 export const categoriesMatching = (text: string) =>
-  CATEGORIES.filter((category) => CATEGORY_LABELS[category].includes(text));
+  CATEGORIES.filter((category) => STRINGS.ur.categories[category].includes(text));

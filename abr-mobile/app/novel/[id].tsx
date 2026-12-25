@@ -1,19 +1,23 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Heart, Star } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurredCover } from '../../src/components/BlurredCover';
+import { Button } from '../../src/components/Button';
 import { Cover } from '../../src/components/Cover';
 import { ErrorState, LoadingState } from '../../src/components/States';
-import { TopBar } from '../../src/components/TopBar';
+import { T } from '../../src/components/T';
+import { Tappable } from '../../src/components/Tappable';
+import { IconButton, TopBar } from '../../src/components/TopBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { categoryLabel } from '../../src/lib/categories';
 import { getDeviceId } from '../../src/lib/deviceId';
 import { showSaveFailed } from '../../src/lib/messages';
 import { progressSaved } from '../../src/lib/progress';
-import { urduAlign } from '../../src/lib/rtl';
 import { supabase } from '../../src/lib/supabase';
+import { radius, SCREEN_PADDING } from '../../src/theme/layout';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
 import type { Novel } from '../../src/types';
 
 const STARS = [1, 2, 3, 4, 5];
@@ -48,6 +52,7 @@ export default function NovelDetails() {
   const [error, setError] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
   const { theme } = useTheme();
+  const { s } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -115,7 +120,7 @@ export default function NovelDetails() {
       if (saveError) throw saveError;
       setIsFavorite(!isFavorite);
     } catch {
-      showSaveFailed();
+      showSaveFailed(s);
     } finally {
       setSavingFavorite(false);
     }
@@ -129,7 +134,7 @@ export default function NovelDetails() {
       if (saveError) throw saveError;
       setUserRating(rating);
     } catch {
-      showSaveFailed();
+      showSaveFailed(s);
       return;
     }
     // The rating is saved at this point; a stale average is not worth an error
@@ -156,130 +161,142 @@ export default function NovelDetails() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={styles.backdrop}>
+        <BlurredCover uri={novel.cover_image_url} fadeTo={theme.background} fadeTop />
+      </View>
       <TopBar
         action={
-          <Pressable
+          <IconButton
             onPress={toggleFavorite}
             disabled={savingFavorite}
-            style={styles.favorite}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isFavorite }}
-            accessibilityLabel={isFavorite ? 'پسندیدہ سے ہٹائیں' : 'پسندیدہ میں شامل کریں'}
+            selected={isFavorite}
+            label={isFavorite ? s.favorites.remove : s.favorites.add}
           >
-            <Heart size={24} color={theme.secondary} fill={isFavorite ? theme.secondary : 'transparent'} />
-          </Pressable>
+            <Heart size={20} color={theme.accentText} fill={isFavorite ? theme.accentText : 'transparent'} />
+          </IconButton>
         }
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}>
-        <Cover
-          uri={novel.cover_image_url}
-          style={[styles.cover, { borderColor: theme.outlineVariant }]}
-          iconSize={48}
-        />
-        <Text style={[typography.headlineLg, styles.text, { color: theme.onSurface }]}>{novel.title}</Text>
-        <Text style={[typography.bodyMd, styles.text, { color: theme.onSurfaceVariant, marginBottom: 8 }]}>
-          {novel.author}
-        </Text>
-
-        <View style={styles.badges}>
-          <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
-            <Text style={[typography.urduSm, { color: theme.onSurfaceVariant }]}>
-              {categoryLabel(novel.category)}
-            </Text>
-          </View>
-          {novel.age_rating ? (
-            <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
-              <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>{novel.age_rating}</Text>
-            </View>
-          ) : null}
-          <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
-            <Text style={[typography.urduSm, { color: theme.onSurfaceVariant }]}>{episodeCount} اقساط</Text>
-          </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}
+      >
+        <View style={styles.coverShadow}>
+          <Cover uri={novel.cover_image_url} style={styles.cover} iconSize={48} />
         </View>
+        <T variant="display" align="center">
+          {novel.title}
+        </T>
+        <T align="center" color="onSurfaceVariant" style={styles.author}>
+          {novel.author}
+        </T>
 
         <View style={styles.ratingRow}>
           <View style={styles.stars}>
             {STARS.map((star) => (
               <Star
                 key={star}
-                size={18}
-                color={theme.secondary}
-                fill={star <= Math.round(ratings.average) ? theme.secondary : 'transparent'}
+                size={16}
+                color={theme.accentText}
+                fill={star <= Math.round(ratings.average) ? theme.accentText : 'transparent'}
               />
             ))}
           </View>
-          {ratings.count > 0 ? (
-            <Text style={[typography.labelSm, { color: theme.onSurfaceVariant }]}>
-              {ratings.average} ({ratings.count})
-            </Text>
-          ) : (
-            <Text style={[typography.urduSm, { color: theme.onSurfaceVariant }]}>ابھی کوئی ریٹنگ نہیں</Text>
-          )}
+          <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
+            {ratings.count > 0 ? `${ratings.average} (${ratings.count})` : s.novel.noRatings}
+          </T>
+        </View>
+
+        <View style={styles.badges}>
+          <Badge text={categoryLabel(novel.category, s)} />
+          {novel.age_rating ? <Badge text={novel.age_rating} /> : null}
+          <Badge text={s.novel.episodeCount(episodeCount)} />
         </View>
 
         {startEpisodeId ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.secondary, borderColor: theme.secondary }]}
+          <View style={styles.buttons}>
+            <Button
+              label={lastReadEpisodeId ? s.novel.continue : s.novel.start}
               onPress={() => router.push(`/read/${startEpisodeId}`)}
-            >
-              <Text style={[typography.urduMd, { color: theme.onSecondary }]}>
-                {lastReadEpisodeId ? 'پڑھنا جاری رکھیں' : 'پڑھنا شروع کریں'}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { borderColor: theme.secondary }]}
-              onPress={() => router.push(`/novel/${id}/episodes`)}
-            >
-              <Text style={[typography.urduMd, { color: theme.secondary }]}>تمام اقساط دیکھیں</Text>
-            </Pressable>
-          </>
+            />
+            <Button kind="outline" label={s.novel.allEpisodes} onPress={() => router.push(`/novel/${id}/episodes`)} />
+          </View>
         ) : (
-          <Text style={[typography.bodyMd, styles.text, { color: theme.onSurfaceVariant }]}>
-            ابھی کوئی قسط شائع نہیں ہوئی ہے۔
-          </Text>
+          <T align="center" color="onSurfaceVariant" style={styles.buttons}>
+            {s.novel.noEpisodes}
+          </T>
         )}
 
         {novel.synopsis ? (
-          <>
-            <Text style={[typography.headlineMd, styles.text, { color: theme.onSurface }]}>خلاصہ</Text>
-            <Text style={[typography.bodyMd, styles.text, { color: theme.onSurface, marginBottom: 16 }]}>
+          <View style={styles.section}>
+            <T variant="heading" style={styles.heading}>
+              {s.novel.synopsis}
+            </T>
+            <T align="content" color="onSurfaceVariant">
               {novel.synopsis}
-            </Text>
-          </>
+            </T>
+          </View>
         ) : null}
 
-        <Text style={[typography.bodyMd, styles.text, { color: theme.onSurface }]}>آپ کی ریٹنگ</Text>
-        <View style={styles.stars}>
-          {STARS.map((star) => (
-            <Pressable
-              key={star}
-              onPress={() => handleRate(star)}
-              style={styles.rateStar}
-              accessibilityRole="button"
-              accessibilityLabel={`${star} ستارے`}
-              accessibilityState={{ selected: star <= userRating }}
-            >
-              <Star size={28} color={theme.secondary} fill={star <= userRating ? theme.secondary : 'transparent'} />
-            </Pressable>
-          ))}
+        <View style={[styles.rateCard, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+          <T variant="label" align="center">
+            {s.novel.yourRating}
+          </T>
+          <View style={styles.rateStars}>
+            {STARS.map((star) => (
+              <Tappable
+                key={star}
+                onPress={() => handleRate(star)}
+                style={styles.rateStar}
+                accessibilityLabel={s.novel.stars(star)}
+                accessibilityState={{ selected: star <= userRating }}
+              >
+                <Star size={28} color={theme.accentText} fill={star <= userRating ? theme.accentText : 'transparent'} />
+              </Tappable>
+            ))}
+          </View>
         </View>
       </ScrollView>
     </View>
   );
 }
 
+function Badge({ text }: { text: string }) {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.badge, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+      <T variant="caption" align="center" color="onSurfaceVariant" numberOfLines={1}>
+        {text}
+      </T>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: 16 },
-  text: { textAlign: urduAlign },
-  favorite: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  cover: { width: 190, height: 280, alignSelf: 'center', borderRadius: 4, borderWidth: 1, marginBottom: 16 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  badge: { paddingHorizontal: 10, justifyContent: 'center', minHeight: 30, borderRadius: 4, borderWidth: 1 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  stars: { flexDirection: 'row' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
+  content: { paddingHorizontal: SCREEN_PADDING, paddingTop: 8 },
+  coverShadow: {
+    alignSelf: 'center',
+    marginBottom: 22,
+    borderRadius: radius.md,
+    boxShadow: '0px 14px 34px rgba(0, 0, 0, 0.38)',
+  },
+  cover: { width: 184, borderRadius: radius.md },
+  author: { marginTop: 4 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 12 },
+  stars: { flexDirection: 'row', gap: 2 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 14 },
+  badge: {
+    minHeight: 38,
+    minWidth: 56,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  buttons: { gap: 12, marginTop: 24 },
+  section: { marginTop: 32 },
+  heading: { marginBottom: 8 },
+  rateCard: { marginTop: 32, padding: 18, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  rateStars: { flexDirection: 'row', justifyContent: 'center', marginTop: 4 },
   rateStar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 52, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 });

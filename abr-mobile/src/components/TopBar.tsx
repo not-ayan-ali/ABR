@@ -1,14 +1,47 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight } from 'lucide-react-native';
+import { useLanguage } from '../i18n/LanguageProvider';
+import { radius } from '../theme/layout';
 import { useTheme } from '../theme/ThemeProvider';
-import { typography } from '../theme/typography';
+import { T } from './T';
+import { Tappable } from './Tappable';
 
-/** Back button (pointing right, as the app is RTL), centred title, optional action. */
-export function TopBar({ title, action }: { title?: string; action?: ReactNode }) {
+export function IconButton({
+  children,
+  label,
+  onPress,
+  disabled,
+  selected,
+}: {
+  children: ReactNode;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  selected?: boolean;
+}) {
   const { theme } = useTheme();
+  return (
+    <Tappable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled }}
+      style={[styles.icon, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}
+    >
+      {children}
+    </Tappable>
+  );
+}
+
+/** Back button, centred title, optional action. */
+export function TopBar({ title = '', action }: { title?: string; action?: ReactNode }) {
+  const { theme } = useTheme();
+  const { isRTL, s } = useLanguage();
   const router = useRouter();
+  const BackIcon = isRTL ? ArrowRight : ArrowLeft;
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -16,20 +49,28 @@ export function TopBar({ title, action }: { title?: string; action?: ReactNode }
   };
 
   return (
-    <View style={[styles.bar, { borderBottomColor: theme.outlineVariant }]}>
-      <Pressable onPress={goBack} style={styles.side} accessibilityRole="button" accessibilityLabel="واپس">
-        <ArrowRight size={24} color={theme.onSurface} />
-      </Pressable>
-      <Text style={[typography.urduMd, styles.title, { color: theme.onSurface }]} numberOfLines={1}>
+    <View style={styles.bar}>
+      <IconButton onPress={goBack} label={s.common.back}>
+        <BackIcon size={20} color={theme.onSurface} />
+      </IconButton>
+      <T variant="heading" align="center" numberOfLines={1} style={styles.title}>
         {title}
-      </Text>
+      </T>
       <View style={styles.side}>{action}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderBottomWidth: 1 },
-  side: { width: 56, height: 48, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, textAlign: 'center' },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
+  side: { width: 44 },
+  title: { flex: 1 },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

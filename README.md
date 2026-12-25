@@ -2,7 +2,7 @@
 
 ABR is a serialized Urdu novel reading and publishing platform consisting of three projects:
 1. **`abr-admin`**: A web dashboard for the writer to manage novels and episodes and view analytics. Built with React, Vite, TypeScript, and Tailwind CSS.
-2. **`abr-mobile`**: The reader-facing mobile application built with React Native and Expo (Expo Router), featuring RTL support, Noto Nastaliq Urdu typography, device-based profiles, reading progress tracking, favorites, and themes.
+2. **`abr-mobile`**: The reader-facing mobile application built with React Native and Expo (Expo Router), featuring an Urdu (right-to-left) and English interface, a guided tour, Noto Nastaliq Urdu typography, device-based profiles, reading progress tracking, favorites, and themes.
 3. **`abr-website`**: A one-page Urdu landing page. Plain HTML, no build step.
 
 The latest audit, with what was fixed and what is left, is in [`AUDIT.md`](AUDIT.md).

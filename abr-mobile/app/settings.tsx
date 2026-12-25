@@ -1,167 +1,145 @@
-import { View, Text, Pressable, StyleSheet, ScrollView, Alert } from 'react-native';
+import { ReactNode, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Shield, Trash2 } from 'lucide-react-native';
+import { AArrowDown, AArrowUp, Compass, Shield, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { TopBar } from '../src/components/TopBar';
-import { useTheme } from '../src/theme/ThemeProvider';
-import { typography } from '../src/theme/typography';
-import { clearDeviceId, getDeviceId } from '../src/lib/deviceId';
+import { Choices } from '../src/components/Choices';
+import { LinkRow } from '../src/components/LinkRow';
+import { T } from '../src/components/T';
+import { IconButton, TopBar } from '../src/components/TopBar';
+import { useLanguage } from '../src/i18n/LanguageProvider';
+import { deleteReaderData } from '../src/lib/profile';
 import { useReadingFontSize } from '../src/lib/readingFontSize';
-import { urduAlign } from '../src/lib/rtl';
-import { supabase } from '../src/lib/supabase';
+import { radius, SCREEN_PADDING } from '../src/theme/layout';
+import { useTheme } from '../src/theme/ThemeProvider';
+import { urduTextStyle } from '../src/theme/typography';
+import { resetTour } from '../src/tour/TourProvider';
+
+// Always Urdu, because the novels are
+const SAMPLE_TEXT = 'رات گہری ہو چکی تھی اور شہر کی گلیاں خاموش تھیں۔';
 
 export default function SettingsScreen() {
+  const [deleting, setDeleting] = useState(false);
   const router = useRouter();
   const { themeMode, setThemeMode, theme } = useTheme();
+  const { language, setLanguage, s } = useLanguage();
   const { fontSize, increase, decrease } = useReadingFontSize();
   const insets = useSafeAreaInsets();
 
-  const handleDeleteData = () => {
-    Alert.alert(
-      'ڈیٹا حذف کریں',
-      'کیا آپ واقعی اس ڈیوائس سے متعلق تمام ڈیٹا (پسندیدہ، پڑھنے کی پیش رفت، ریٹنگز اور نام) حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔',
-      [
-        { text: 'منسوخ کریں', style: 'cancel' },
-        {
-          text: 'حذف کریں',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const deviceId = await getDeviceId();
-
-              // Delete rows from Supabase matching device_id
-              const { error: err1 } = await supabase.from('favorites').delete().eq('device_id', deviceId);
-              const { error: err2 } = await supabase.from('reading_progress').delete().eq('device_id', deviceId);
-              const { error: err3 } = await supabase.from('ratings').delete().eq('device_id', deviceId);
-              const { error: err4 } = await supabase.from('readers').delete().eq('device_id', deviceId);
-
-              if (err1 || err2 || err3 || err4) {
-                throw new Error('ڈیٹا حذف کرنے میں خرابی پیش آگئی۔ براہ کرم دوبارہ کوشش کریں۔');
-              }
-
-              await AsyncStorage.removeItem('username');
-              await clearDeviceId();
-
-              // Return to Name Prompt screen
-              if (router.canDismiss()) router.dismissAll();
-              router.replace('/name-prompt');
-            } catch (e: any) {
-              Alert.alert('خرابی', e.message || 'ڈیٹا حذف کرنے میں ناکامی ہوئی۔');
-            }
-          }
-        }
-      ]
-    );
+  const startOver = (href: '/(tabs)' | '/onboarding') => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace(href);
   };
 
+  const replayTour = async () => {
+    await resetTour();
+    startOver('/(tabs)');
+  };
+
+  const deleteData = async () => {
+    setDeleting(true);
+    try {
+      await deleteReaderData();
+      startOver('/onboarding');
+    } catch {
+      setDeleting(false);
+      Alert.alert(s.common.error, s.settings.deleteFailed);
+    }
+  };
+
+  const confirmDelete = () =>
+    Alert.alert(s.settings.deleteData, s.settings.deleteConfirm, [
+      { text: s.common.cancel, style: 'cancel' },
+      { text: s.settings.delete, style: 'destructive', onPress: deleteData },
+    ]);
+
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TopBar title="ترتیبات" />
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <TopBar title={s.settings.title} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}>
+        <Section title={s.settings.language}>
+          <Choices
+            options={[
+              { value: 'ur', label: 'اردو' },
+              { value: 'en', label: 'English' },
+            ]}
+            selected={language}
+            onSelect={setLanguage}
+          />
+        </Section>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 + insets.bottom }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 16, textAlign: urduAlign }]}>تھیم</Text>
-      
-      {(['system', 'dark', 'light'] as const).map((mode) => (
-        <Pressable
-          key={mode}
-          style={[
-            styles.option,
-            { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer },
-            themeMode === mode && { borderColor: theme.secondary }
-          ]}
-          onPress={() => setThemeMode(mode)}
-        >
-          <Text style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]}>
-            {mode === 'system' ? 'سسٹم ڈیفالٹ' : mode === 'dark' ? 'ڈارک موڈ' : 'لائٹ موڈ'}
-          </Text>
-        </Pressable>
-      ))}
+        <Section title={s.settings.theme}>
+          <Choices
+            options={[
+              { value: 'system', label: s.common.systemTheme },
+              { value: 'dark', label: s.common.dark },
+              { value: 'light', label: s.common.light },
+            ]}
+            selected={themeMode}
+            onSelect={setThemeMode}
+          />
+        </Section>
 
-      <View style={[styles.section, { borderColor: theme.outlineVariant }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 12, textAlign: urduAlign }]}>حروف کا سائز</Text>
-        <Text
-          style={[typography.bodyLg, { color: theme.onSurface, fontSize, lineHeight: fontSize * 2, textAlign: 'center' }]}
-        >
-          یہ پڑھنے کے متن کا نمونہ ہے۔
-        </Text>
-        <View style={styles.sizeRow}>
-          <Pressable
-            onPress={decrease}
-            accessibilityRole="button"
-            accessibilityLabel="حروف چھوٹے کریں"
-            style={[styles.sizeButton, { borderColor: theme.secondary }]}
-          >
-            <Text style={[typography.labelMd, { color: theme.secondary }]}>A-</Text>
-          </Pressable>
-          <Text style={[typography.labelMd, { color: theme.onSurface }]}>{fontSize}</Text>
-          <Pressable
-            onPress={increase}
-            accessibilityRole="button"
-            accessibilityLabel="حروف بڑے کریں"
-            style={[styles.sizeButton, { borderColor: theme.secondary }]}
-          >
-            <Text style={[typography.labelMd, { color: theme.secondary }]}>A+</Text>
-          </Pressable>
-        </View>
-      </View>
+        <Section title={s.settings.textSize}>
+          <View style={[styles.sample, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+            <T align="center" style={urduTextStyle(fontSize, 'NotoNastaliqUrdu_400Regular')}>
+              {SAMPLE_TEXT}
+            </T>
+            <View style={styles.sizeRow}>
+              <IconButton onPress={decrease} label={s.reader.smaller}>
+                <AArrowDown size={20} color={theme.accentText} />
+              </IconButton>
+              <T variant="label" align="center" style={styles.size}>
+                {fontSize}
+              </T>
+              <IconButton onPress={increase} label={s.reader.larger}>
+                <AArrowUp size={20} color={theme.accentText} />
+              </IconButton>
+            </View>
+          </View>
+        </Section>
 
-      <View style={[styles.section, { borderColor: theme.outlineVariant }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 12, textAlign: urduAlign }]}>معلومات</Text>
-        <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, marginBottom: 8, textAlign: urduAlign }]}>
-          ABR (Urdu Serialized Novel Reader) v{Constants.expoConfig?.version}
-        </Text>
-        <Text style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}>
-          پریمیم اردو ناولز کا بہترین مجموعہ۔ جملہ حقوق محفوظ ہیں۔
-        </Text>
-      </View>
+        <Section title={s.settings.help}>
+          <LinkRow icon={Compass} label={s.settings.tour} onPress={replayTour} />
+          <LinkRow icon={Shield} label={s.settings.privacy} onPress={() => router.push('/privacy')} />
+        </Section>
 
-      <View style={[styles.section, { borderColor: theme.outlineVariant }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 12, textAlign: urduAlign }]}>پرائیویسی</Text>
-        <Pressable
-          style={[styles.policyButton, { borderColor: theme.secondary, backgroundColor: theme.surfaceContainerLow }]}
-          onPress={() => router.push('/privacy')}
-        >
-          <Shield size={20} color={theme.secondary} />
-          <Text style={[typography.urduMd, { color: theme.onSurface, marginStart: 8 }]}>پرائیویسی پالیسی</Text>
-        </Pressable>
-      </View>
+        <Section title={s.settings.data}>
+          <LinkRow
+            icon={Trash2}
+            label={s.settings.deleteData}
+            color="error"
+            onPress={confirmDelete}
+            disabled={deleting}
+          />
+        </Section>
 
-      <View style={[styles.section, { borderColor: theme.outlineVariant }]}>
-        <Text style={[typography.headlineMd, { color: theme.onSurface, marginBottom: 12, textAlign: urduAlign }]}>ڈیٹا مینجمنٹ</Text>
-        <Pressable
-          style={[styles.deleteButton, { borderColor: theme.error, backgroundColor: theme.surfaceContainerLow }]}
-          onPress={handleDeleteData}
-        >
-          <Trash2 size={20} color={theme.error} />
-          <Text style={[typography.urduMd, { color: theme.error, marginStart: 8 }]}>میرا ڈیٹا حذف کریں</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
-  </View>
-);
+        <T variant="caption" align="center" color="onSurfaceVariant">
+          {`ABR ${Constants.expoConfig?.version}`}
+        </T>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <T variant="heading" style={styles.sectionTitle}>
+        {title}
+      </T>
+      <View style={styles.sectionContent}>{children}</View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { padding: 16 },
-  option: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 6, borderWidth: 1, marginBottom: 12 },
-  section: { marginTop: 24, padding: 16, borderRadius: 6, borderWidth: 1 },
-  sizeRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, marginTop: 12 },
-  sizeButton: { width: 56, height: 48, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  policyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 6,
-    borderWidth: 1,
-  }
+  content: { paddingHorizontal: SCREEN_PADDING, paddingTop: 12 },
+  section: { marginBottom: 32 },
+  sectionTitle: { marginBottom: 12 },
+  sectionContent: { gap: 10 },
+  sample: { padding: 20, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  sizeRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 20, marginTop: 20 },
+  size: { minWidth: 32 },
 });

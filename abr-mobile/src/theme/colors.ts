@@ -15,6 +15,10 @@ export const darkTheme = {
   onPrimary: '#292f48',
   secondary: '#e9c176',
   onSecondary: '#412d00',
+  // Gold for text and icons on the background; darker in the light theme to stay readable
+  accentText: '#e9c176',
+  // Soft gold wash behind selected items
+  accentSoft: 'rgba(233, 193, 118, 0.14)',
   secondaryContainer: '#604403',
   error: '#ffb4ab',
   onError: '#690005',
@@ -37,6 +41,8 @@ export const lightTheme = {
   onPrimary: '#2a2418',
   secondary: '#c5a059',
   onSecondary: '#2a2418',
+  accentText: '#80601c',
+  accentSoft: 'rgba(197, 160, 89, 0.2)',
   secondaryContainer: '#e7ded0',
   error: '#ba1a1a',
   onError: '#ffffff',

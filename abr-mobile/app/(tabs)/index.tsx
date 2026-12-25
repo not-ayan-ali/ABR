@@ -1,26 +1,44 @@
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { BlurredCover } from '../../src/components/BlurredCover';
 import { CategoryChips } from '../../src/components/CategoryChips';
 import { Cover } from '../../src/components/Cover';
+import { ProgressLine } from '../../src/components/ProgressLine';
 import { EmptyState, ErrorState, LoadingState } from '../../src/components/States';
+import { T } from '../../src/components/T';
+import { Tappable } from '../../src/components/Tappable';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
+import { useLaunchDone } from '../../src/launch/LaunchContext';
 import { fetchReadingHistory, HistoryItem } from '../../src/lib/history';
-import { urduAlign } from '../../src/lib/rtl';
+import { getName } from '../../src/lib/profile';
 import { supabase } from '../../src/lib/supabase';
+import { radius, SCREEN_PADDING } from '../../src/theme/layout';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
+import { isTourDone, TourTarget, useTour } from '../../src/tour/TourProvider';
 import type { Novel } from '../../src/types';
+
+const TOUR_DELAY_MS = 500;
+// Space kept above the categories when the tour scrolls to them
+const TOUR_SCROLL_MARGIN = 140;
 
 export default function Home() {
   const [novels, setNovels] = useState<Novel[]>([]);
   const [continueReading, setContinueReading] = useState<HistoryItem[]>([]);
+  const [name, setName] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const { theme } = useTheme();
+  const { s } = useLanguage();
+  const { startTour } = useTour();
   const router = useRouter();
+  const focused = useIsFocused();
+  const launchDone = useLaunchDone();
+  const listRef = useRef<FlatList>(null);
+  const categoriesY = useRef(0);
 
   const fetchData = useCallback(async () => {
     try {
@@ -48,8 +66,29 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       fetchData();
+      getName().then(setName);
     }, [fetchData])
   );
+
+  // The tour plays once, on the first visit with something to show
+  const readyForTour = launchDone && focused && novels.length > 0;
+  useEffect(() => {
+    if (!readyForTour) return;
+    let left = false;
+    const timer = setTimeout(async () => {
+      if ((await isTourDone()) || left) return;
+      startTour((step) =>
+        listRef.current?.scrollToOffset({
+          offset: step === 'categories' ? Math.max(categoriesY.current - TOUR_SCROLL_MARGIN, 0) : 0,
+          animated: false,
+        })
+      );
+    }, TOUR_DELAY_MS);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [readyForTour, startTour]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -73,41 +112,31 @@ export default function Home() {
   const visibleNovels = category ? novels.filter((novel) => novel.category === category) : novels;
 
   const header = (
-    <>
-      <Text style={[typography.headlineMd, styles.brand, { color: theme.secondary }]}>ABR</Text>
+    <View>
+      <View style={styles.top}>
+        <T variant="label" color="onSurfaceVariant" numberOfLines={1} style={styles.greeting}>
+          {s.home.greeting(name)}
+        </T>
+        <T variant="title" color="accentText" align="center" style={styles.brand}>
+          ABR
+        </T>
+      </View>
 
       {featured && (
-        <Pressable
-          accessibilityRole="button"
-          style={[styles.hero, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainerHigh }]}
-          onPress={() => router.push(`/novel/${featured.id}`)}
-        >
-          <Cover uri={featured.cover_image_url} style={styles.heroCover} iconSize={48} />
-          <View style={styles.heroContent}>
-            <Text style={[typography.headlineMd, { color: theme.onSurface, textAlign: urduAlign }]}>
-              {featured.title}
-            </Text>
-            {featured.synopsis ? (
-              <Text
-                style={[typography.bodyMd, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}
-                numberOfLines={2}
-              >
-                {featured.synopsis}
-              </Text>
-            ) : null}
-            <ArrowLeft size={22} color={theme.secondary} style={styles.heroArrow} />
-          </View>
-        </Pressable>
+        <TourTarget id="featured" style={styles.hero}>
+          <FeaturedNovel novel={featured} onPress={() => router.push(`/novel/${featured.id}`)} />
+        </TourTarget>
       )}
 
       {continueReading.length > 0 && (
         <View style={styles.section}>
-          <Text style={[typography.headlineMd, styles.heading, { color: theme.onSurface }]}>جاری رکھیں</Text>
+          <T variant="heading" style={styles.heading}>
+            {s.home.continueReading}
+          </T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
             {continueReading.map((item) => (
-              <Pressable
+              <Tappable
                 key={item.novelId}
-                accessibilityRole="button"
                 style={[
                   styles.continueCard,
                   { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer },
@@ -115,87 +144,142 @@ export default function Home() {
                 onPress={() => router.push(`/read/${item.episodeId}`)}
               >
                 <Cover uri={item.coverUrl} style={styles.continueCover} />
-                <View style={styles.cardInfo}>
-                  <Text
-                    style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]}
-                    numberOfLines={1}
-                  >
+                <View style={styles.continueInfo}>
+                  <T variant="label" numberOfLines={1}>
                     {item.novelTitle}
-                  </Text>
-                  <View style={[styles.miniProgressBar, { backgroundColor: theme.surfaceBright }]}>
-                    <View
-                      style={{ width: `${item.progress}%`, height: '100%', backgroundColor: theme.secondary }}
-                    />
-                  </View>
+                  </T>
+                  <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
+                    {item.episodeTitle}
+                  </T>
+                  <ProgressLine percent={item.progress} style={styles.continueProgress} />
                 </View>
-              </Pressable>
+              </Tappable>
             ))}
           </ScrollView>
         </View>
       )}
 
-      <Text style={[typography.headlineMd, styles.heading, { color: theme.onSurface }]}>تمام ناول</Text>
+      <T variant="heading" style={styles.heading}>
+        {s.home.allNovels}
+      </T>
       {categories.length > 1 && (
-        <View style={styles.chips}>
-          <CategoryChips categories={categories} selected={category} onSelect={setCategory} />
+        <View
+          style={styles.chips}
+          onLayout={(event) => {
+            categoriesY.current = event.nativeEvent.layout.y;
+          }}
+        >
+          <TourTarget id="categories">
+            <CategoryChips categories={categories} selected={category} onSelect={setCategory} />
+          </TourTarget>
         </View>
       )}
-    </>
+    </View>
   );
 
   return (
     <FlatList
-      style={[styles.container, { backgroundColor: theme.background }]}
+      ref={listRef}
       data={visibleNovels}
       keyExtractor={(item) => item.id}
       numColumns={2}
       columnWrapperStyle={styles.gridRow}
       contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.secondary} />}
       ListHeaderComponent={header}
-      ListEmptyComponent={<EmptyState message="کوئی ناول دستیاب نہیں ہے۔" />}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          style={[styles.card, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-          onPress={() => router.push(`/novel/${item.id}`)}
-        >
-          <Cover uri={item.cover_image_url} style={styles.cover} />
-          <View style={styles.cardInfo}>
-            <Text style={[typography.urduMd, { color: theme.onSurface, textAlign: urduAlign }]} numberOfLines={1}>
+      ListEmptyComponent={<EmptyState message={s.home.empty} />}
+      renderItem={({ item, index }) => (
+        <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 60).duration(350)} style={styles.card}>
+          <Tappable onPress={() => router.push(`/novel/${item.id}`)}>
+            <Cover uri={item.cover_image_url} style={styles.cover} />
+            <T variant="label" numberOfLines={1} style={styles.cardTitle}>
               {item.title}
-            </Text>
-            <Text
-              style={[typography.urduSm, { color: theme.onSurfaceVariant, textAlign: urduAlign }]}
-              numberOfLines={1}
-            >
+            </T>
+            <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
               {item.author}
-            </Text>
-          </View>
-        </Pressable>
+            </T>
+          </Tappable>
+        </Animated.View>
       )}
     />
   );
 }
 
+function FeaturedNovel({ novel, onPress }: { novel: Novel; onPress: () => void }) {
+  const { theme } = useTheme();
+  const { s } = useLanguage();
+  return (
+    <Tappable
+      onPress={onPress}
+      style={[styles.heroCard, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
+    >
+      <BlurredCover uri={novel.cover_image_url} fadeTo={theme.surfaceContainer} veil="b3" />
+      <View style={styles.heroRow}>
+        <Cover uri={novel.cover_image_url} style={styles.heroCover} iconSize={44} />
+        <View style={styles.heroText}>
+          <T variant="caption" color="accentText" numberOfLines={1}>
+            {s.home.featured}
+          </T>
+          <T variant="title">{novel.title}</T>
+          <T variant="caption" color="onSurfaceVariant" numberOfLines={1}>
+            {novel.author}
+          </T>
+        </View>
+      </View>
+      {novel.synopsis ? (
+        <T numberOfLines={2} align="content" style={styles.heroSynopsis}>
+          {novel.synopsis}
+        </T>
+      ) : null}
+      {/* The whole card is the button; this only shows it */}
+      <View style={[styles.heroButton, { backgroundColor: theme.secondary }]}>
+        <T variant="label" align="center" color="onSecondary" numberOfLines={1}>
+          {s.home.read}
+        </T>
+      </View>
+    </Tappable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   content: { paddingBottom: 24, flexGrow: 1 },
-  brand: { textAlign: 'center' },
-  hero: { marginHorizontal: 16, marginBottom: 16, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
-  heroCover: { width: '100%', height: 200 },
-  heroContent: { padding: 16 },
-  heroArrow: { alignSelf: 'flex-end' },
-  section: { marginBottom: 16 },
-  heading: { paddingHorizontal: 16, marginBottom: 8, textAlign: urduAlign },
-  chips: { paddingHorizontal: 16, marginBottom: 12 },
-  shelf: { paddingHorizontal: 16, gap: 12 },
-  gridRow: { paddingHorizontal: 16, justifyContent: 'space-between' },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  greeting: { flex: 1 },
+  brand: { letterSpacing: 3 },
+  hero: { marginHorizontal: SCREEN_PADDING, marginBottom: 28 },
+  heroCard: { padding: 16, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  heroCover: { width: 118, borderRadius: radius.md },
+  heroText: { flex: 1, gap: 6 },
+  heroSynopsis: { marginTop: 14 },
+  heroButton: { minHeight: 48, justifyContent: 'center', marginTop: 14, borderRadius: radius.md },
+  section: { marginBottom: 28 },
+  heading: { marginHorizontal: SCREEN_PADDING, marginBottom: 10 },
+  chips: { paddingHorizontal: SCREEN_PADDING, marginBottom: 20 },
+  shelf: { paddingHorizontal: SCREEN_PADDING, gap: 12 },
+  continueCard: {
+    width: 270,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 10,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  continueCover: { width: 60 },
+  continueInfo: { flex: 1 },
+  continueProgress: { marginTop: 8 },
+  gridRow: { paddingHorizontal: SCREEN_PADDING, justifyContent: 'space-between' },
   // Fixed width so a lone card in the last row does not stretch across the screen
-  card: { width: '48%', marginBottom: 16, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
-  cover: { width: '100%', height: 200 },
-  cardInfo: { padding: 8 },
-  continueCard: { width: 140, borderRadius: 6, borderWidth: 1, overflow: 'hidden' },
-  continueCover: { width: '100%', height: 140 },
-  miniProgressBar: { height: 4, marginTop: 6, overflow: 'hidden' },
+  card: { width: '47.5%', marginBottom: 22 },
+  cover: { width: '100%', borderRadius: radius.md },
+  cardTitle: { marginTop: 8 },
 });

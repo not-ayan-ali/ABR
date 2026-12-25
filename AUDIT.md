@@ -56,11 +56,17 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 - Figures per novel on the dashboard
 - The marketing page (`abr-website`)
 
+## Changed after the first phone test
+- Urdu text was cut off on a real phone. The line height was smaller than the letters need, and Android cuts what leaves the text's box. Fixed for all text.
+- New look: rounded corners, start animation, blurred cover backdrops.
+- English interface, onboarding (name, language, theme), guided tour, and Home on the left of the bottom bar.
+
 ## How it was checked
 - Admin: production build, lint and dependency audit. Mobile: type check, Android bundle and generated Android project.
 - Database: 27 access checks on a real PostgreSQL 16, plus an upgrade from the old schema with data in it.
 - Both apps: walked through in a browser against a simulated backend, including offline.
-- **Not checked:** a real phone, and your real Supabase project.
+- Every screen in both languages, both themes and five phone sizes, with a check that reproduces how Android cuts off text.
+- **Not checked:** the redesign on a real phone, and your real Supabase project.
 
 ## Left over
 
@@ -72,7 +78,6 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 
 **Known limits**
 - The mobile build tools still have advisories with no safe fix yet. Check again when Expo updates.
-- Gold text on the cream light theme has low contrast. The colours are fixed by the design brief, so they were left alone.
 - Replaced cover images stay in storage.
 - Without reader accounts, extra ratings from invented device IDs cannot be fully prevented.
 - Push notifications, comments and payments are outside version 1, as the PRD says.

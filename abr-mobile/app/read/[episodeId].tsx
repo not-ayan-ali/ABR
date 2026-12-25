@@ -3,24 +3,26 @@ import {
   AppState,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react-native';
+import { AArrowDown, AArrowUp, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorState, LoadingState } from '../../src/components/States';
-import { TopBar } from '../../src/components/TopBar';
+import { alignTo, T } from '../../src/components/T';
+import { Tappable } from '../../src/components/Tappable';
+import { IconButton, TopBar } from '../../src/components/TopBar';
+import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { getDeviceId } from '../../src/lib/deviceId';
 import { saveReadingProgress } from '../../src/lib/progress';
 import { useReadingFontSize } from '../../src/lib/readingFontSize';
-import { alignTo } from '../../src/lib/rtl';
 import { supabase } from '../../src/lib/supabase';
+import { radius } from '../../src/theme/layout';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { typography } from '../../src/theme/typography';
+import { protectSwings, rightToLeft, urduTextStyle } from '../../src/theme/typography';
 import type { Episode, TextAlignment } from '../../src/types';
 
 const FINISHED_PERCENT = 95;
@@ -102,6 +104,7 @@ function EpisodeLoader({ episodeId }: { episodeId: string }) {
 
 function Reader({ episode, prevId, nextId, saved }: LoadedEpisode) {
   const { theme, isDark, setThemeMode } = useTheme();
+  const { isRTL, s } = useLanguage();
   const { fontSize, increase, decrease } = useReadingFontSize();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -163,20 +166,20 @@ function Reader({ episode, prevId, nextId, saved }: LoadedEpisode) {
   };
 
   const ThemeIcon = isDark ? Sun : Moon;
+  const PreviousIcon = isRTL ? ChevronRight : ChevronLeft;
+  const NextIcon = isRTL ? ChevronLeft : ChevronRight;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <TopBar
         title={episode.title}
         action={
-          <Pressable
+          <IconButton
             onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel={isDark ? 'لائٹ موڈ' : 'ڈارک موڈ'}
+            label={isDark ? s.reader.toLight : s.reader.toDark}
           >
-            <ThemeIcon size={22} color={theme.secondary} />
-          </Pressable>
+            <ThemeIcon size={20} color={theme.accentText} />
+          </IconButton>
         }
       />
       <View style={[styles.progressTrack, { backgroundColor: theme.surfaceBright }]}>
@@ -199,50 +202,48 @@ function Reader({ episode, prevId, nextId, saved }: LoadedEpisode) {
           handleMeasured();
         }}
       >
-        <Text style={[typography.headlineMd, styles.title, { color: theme.onSurface }]}>{episode.title}</Text>
+        <T variant="title" align="center" color="accentText" style={styles.title}>
+          {episode.title}
+        </T>
+        <View style={[styles.ornament, { backgroundColor: theme.secondary }]} />
         <EpisodeBody
           body={episode.body}
           align={episode.text_align ?? 'right'}
           fontSize={fontSize}
           color={theme.onSurface}
+          layoutIsRTL={isRTL}
         />
       </ScrollView>
 
-      <View style={[styles.bottomNav, { borderTopColor: theme.outlineVariant, paddingBottom: 4 + insets.bottom }]}>
-        <Pressable
-          style={[styles.navButton, !prevId && styles.disabled]}
-          onPress={() => router.replace(`/read/${prevId}`)}
-          disabled={!prevId}
-          accessibilityRole="button"
-        >
-          <ChevronRight size={22} color={theme.onSurface} />
-          <Text style={[typography.urduSm, { color: theme.onSurfaceVariant }]}>پچھلی قسط</Text>
-        </Pressable>
-        <Pressable
-          style={styles.iconButton}
-          onPress={increase}
-          accessibilityRole="button"
-          accessibilityLabel="حروف بڑے کریں"
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>A+</Text>
-        </Pressable>
-        <Pressable
-          style={styles.iconButton}
-          onPress={decrease}
-          accessibilityRole="button"
-          accessibilityLabel="حروف چھوٹے کریں"
-        >
-          <Text style={[typography.labelMd, { color: theme.secondary }]}>A-</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.navButton, !nextId && styles.disabled]}
-          onPress={() => router.replace(`/read/${nextId}`)}
-          disabled={!nextId}
-          accessibilityRole="button"
-        >
-          <Text style={[typography.urduSm, { color: theme.onSurfaceVariant }]}>اگلی قسط</Text>
-          <ChevronLeft size={22} color={theme.onSurface} />
-        </Pressable>
+      <View style={{ paddingBottom: 10 + insets.bottom, paddingTop: 6 }}>
+        <View style={[styles.controls, { backgroundColor: theme.surfaceContainer, borderColor: theme.outlineVariant }]}>
+          <Tappable
+            style={[styles.navButton, !prevId && styles.disabled]}
+            onPress={() => router.replace(`/read/${prevId}`)}
+            disabled={!prevId}
+          >
+            <PreviousIcon size={20} color={theme.accentText} />
+            <T variant="caption" numberOfLines={1} style={styles.navLabel}>
+              {s.reader.previous}
+            </T>
+          </Tappable>
+          <IconButton onPress={decrease} label={s.reader.smaller}>
+            <AArrowDown size={20} color={theme.accentText} />
+          </IconButton>
+          <IconButton onPress={increase} label={s.reader.larger}>
+            <AArrowUp size={20} color={theme.accentText} />
+          </IconButton>
+          <Tappable
+            style={[styles.navButton, !nextId && styles.disabled]}
+            onPress={() => router.replace(`/read/${nextId}`)}
+            disabled={!nextId}
+          >
+            <T variant="caption" align={isRTL ? 'left' : 'right'} numberOfLines={1} style={styles.navLabel}>
+              {s.reader.next}
+            </T>
+            <NextIcon size={20} color={theme.accentText} />
+          </Tappable>
+        </View>
       </View>
     </View>
   );
@@ -253,21 +254,22 @@ interface EpisodeBodyProps {
   align: TextAlignment;
   fontSize: number;
   color: string;
+  layoutIsRTL: boolean;
 }
 
 // Memoised and split by paragraph: scrolling updates the progress bar many times a
 // second, and laying out a whole long episode each time would make it stutter.
-const EpisodeBody = memo(function EpisodeBody({ body, align, fontSize, color }: EpisodeBodyProps) {
+const EpisodeBody = memo(function EpisodeBody({ body, align, fontSize, color, layoutIsRTL }: EpisodeBodyProps) {
   const style = [
-    typography.bodyLg,
+    urduTextStyle(fontSize, 'NotoNastaliqUrdu_400Regular'),
     styles.paragraph,
-    { color, fontSize, lineHeight: fontSize * 2, textAlign: alignTo(align) },
+    { color, textAlign: alignTo(align, layoutIsRTL) },
   ];
   return (
     <>
       {body.split(/\r?\n/).map((paragraph, index) => (
         <Text key={index} style={style}>
-          {paragraph}
+          {rightToLeft(align === 'right' ? protectSwings(paragraph) : paragraph)}
         </Text>
       ))}
     </>
@@ -276,18 +278,20 @@ const EpisodeBody = memo(function EpisodeBody({ body, align, fontSize, color }: 
 
 const styles = StyleSheet.create({
   progressTrack: { height: 3, overflow: 'hidden' },
-  content: { padding: 24, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  title: { marginBottom: 24, textAlign: 'center' },
-  paragraph: { writingDirection: 'rtl' },
-  bottomNav: {
+  content: { paddingTop: 24, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  title: { paddingHorizontal: 24 },
+  ornament: { width: 56, height: 2, borderRadius: radius.pill, alignSelf: 'center', marginTop: 16, marginBottom: 28 },
+  paragraph: { writingDirection: 'rtl', paddingHorizontal: 24 },
+  controls: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingTop: 4,
-    borderTopWidth: 1,
+    gap: 8,
+    marginHorizontal: 16,
+    padding: 8,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  navButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: 8 },
-  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  navButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: 6 },
+  navLabel: { flex: 1 },
   disabled: { opacity: 0.35 },
 });

@@ -1,7 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../theme/ThemeProvider';
-import { typography } from '../theme/typography';
+import { StyleSheet, View } from 'react-native';
+import { useLanguage } from '../i18n/LanguageProvider';
 import { categoryLabel } from '../lib/categories';
+import { radius } from '../theme/layout';
+import { useTheme } from '../theme/ThemeProvider';
+import { T } from './T';
+import { Tappable } from './Tappable';
 
 interface Props {
   categories: string[];
@@ -12,23 +15,29 @@ interface Props {
 
 export function CategoryChips({ categories, selected, onSelect, showAll = true }: Props) {
   const { theme } = useTheme();
+  const { s } = useLanguage();
   const options = showAll ? [null, ...categories] : categories;
   return (
     <View style={styles.row}>
       {options.map((category) => {
         const active = category === selected;
         return (
-          <Pressable
+          <Tappable
             key={category ?? 'all'}
             onPress={() => onSelect(category)}
-            accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={[styles.chip, { borderColor: active ? theme.secondary : theme.outlineVariant }]}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: active ? theme.secondary : theme.surfaceContainer,
+                borderColor: active ? theme.secondary : theme.outlineVariant,
+              },
+            ]}
           >
-            <Text style={[typography.urduSm, { color: active ? theme.secondary : theme.onSurfaceVariant }]}>
-              {category ? categoryLabel(category) : 'تمام'}
-            </Text>
-          </Pressable>
+            <T variant="caption" align="center" numberOfLines={1} color={active ? 'onSecondary' : 'onSurfaceVariant'}>
+              {category ? categoryLabel(category, s) : s.common.all}
+            </T>
+          </Tappable>
         );
       })}
     </View>
@@ -37,5 +46,12 @@ export function CategoryChips({ categories, selected, onSelect, showAll = true }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 4, borderWidth: 1 },
+  chip: {
+    minHeight: 42,
+    minWidth: 64,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });
