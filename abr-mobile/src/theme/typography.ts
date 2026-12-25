@@ -31,8 +31,8 @@ const LATIN_FONTS: Record<TextVariant, string> = {
 
 // Android cuts off whatever leaves the text's box, and Nastaliq letters leave it: they
 // rise above and drop below what the font itself declares (all in multiples of the size).
-// - Below, only the line height can make room. Android may cut into bottom padding too,
-//   depending on how sizes round on that phone.
+// - Below, the line height makes room, because Android may cut into bottom padding when
+//   sizes round unevenly.
 // - Above, padding is safe.
 const FONT_ASCENT = 1.904;
 const FONT_DESCENT = 0.596;
@@ -43,15 +43,23 @@ const REACH = {
 // Space a line takes up in the layout. The rest is given back as negative margins.
 const URDU_LINE_SPACE = 2.2;
 
-export const urduTextStyle = (fontSize: number, fontFamily: string): TextStyle => {
+const MAX_TEXT_SCALE = 1.4;
+
+/**
+ * The phone's text size setting. These styles apply it themselves, so text that uses
+ * them must have allowFontScaling={false}: from Android 14 on, the system enlarges big
+ * numbers less than small ones, so line heights fall behind the letters and cut them.
+ */
+const scaled = (size: number) => size * Math.min(PixelRatio.getFontScale(), MAX_TEXT_SCALE);
+
+export const urduTextStyle = (size: number, fontFamily: string): TextStyle => {
+  const fontSize = scaled(size);
   const { above, below } = /[67]00/.test(fontFamily) ? REACH.bold : REACH.regular;
   // Extra line height is split evenly above and below the letters
   const extra = below - FONT_DESCENT;
   const lineHeight = FONT_ASCENT + FONT_DESCENT + 2 * extra;
-  // The phone's own text size setting enlarges the font and line height, but not padding
-  const shownSize = fontSize * PixelRatio.getFontScale();
-  const paddingTop = Math.ceil(shownSize * (above - FONT_ASCENT - extra));
-  const giveBack = Math.floor((shownSize * (lineHeight - URDU_LINE_SPACE)) / 2);
+  const paddingTop = Math.ceil(fontSize * (above - FONT_ASCENT - extra));
+  const giveBack = Math.floor((fontSize * (lineHeight - URDU_LINE_SPACE)) / 2);
   return {
     fontFamily,
     fontSize,
@@ -63,8 +71,8 @@ export const urduTextStyle = (fontSize: number, fontFamily: string): TextStyle =
 };
 
 const latinTextStyle = (variant: TextVariant): TextStyle => {
-  const fontSize = SIZES[variant].latin;
-  return { fontFamily: LATIN_FONTS[variant], fontSize, lineHeight: Math.round(fontSize * 1.45) };
+  const fontSize = scaled(SIZES[variant].latin);
+  return { fontFamily: LATIN_FONTS[variant], fontSize, lineHeight: Math.ceil(fontSize * 1.45) };
 };
 
 export const isUrduText = (text: string) => /[\u0600-\u06FF]/.test(text);

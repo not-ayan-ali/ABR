@@ -55,6 +55,7 @@ export function T({ variant = 'body', color = 'onSurface', align = 'start', styl
   return (
     <Text
       {...rest}
+      allowFontScaling={false} // textStyle applies the phone's text size
       style={[textStyle(variant, urdu), { color: theme[color], textAlign: alignTo(side, isRTL) }, style]}
     >
       {content}

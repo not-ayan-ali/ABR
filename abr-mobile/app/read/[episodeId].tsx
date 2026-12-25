@@ -268,7 +268,7 @@ const EpisodeBody = memo(function EpisodeBody({ body, align, fontSize, color, la
   return (
     <>
       {body.split(/\r?\n/).map((paragraph, index) => (
-        <Text key={index} style={style}>
+        <Text key={index} style={style} allowFontScaling={false}>
           {rightToLeft(align === 'right' ? protectSwings(paragraph) : paragraph)}
         </Text>
       ))}

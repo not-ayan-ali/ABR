@@ -36,7 +36,7 @@ function PolicyLine({ line }: { line: string }) {
   return (
     <T style={styles.line}>
       {content.split('**').map((part, index) => (
-        <Text key={index} style={index % 2 === 1 ? bold : undefined}>
+        <Text key={index} allowFontScaling={false} style={index % 2 === 1 ? bold : undefined}>
           {part}
         </Text>
       ))}
