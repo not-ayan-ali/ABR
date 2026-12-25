@@ -43,7 +43,8 @@ export function T({ variant = 'body', color = 'onSurface', align = 'start', styl
 
   let content: ReactNode = children;
   if (plain !== null) {
-    let text = rightToLeft(plain);
+    // Marks keep "13+" and "4.7 (120)" from being reordered in the Urdu interface
+    let text = urdu ? rightToLeft(plain) : `${isRTL ? '\u200E' : ''}${plain}`;
     if (urdu && side === 'right') text = protectSwings(text);
     // Android measures Nastaliq words a little narrower than it wraps them, and then
     // hides the last word of a one-line text. Without places to wrap, it cannot.

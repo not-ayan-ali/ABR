@@ -5,7 +5,7 @@ import { Search, SearchX } from 'lucide-react-native';
 import { CategoryChips } from '../../src/components/CategoryChips';
 import { NovelRow } from '../../src/components/NovelRow';
 import { EmptyState, ErrorState, LoadingState } from '../../src/components/States';
-import { alignTo, T } from '../../src/components/T';
+import { T } from '../../src/components/T';
 import { useLanguage } from '../../src/i18n/LanguageProvider';
 import type { Strings } from '../../src/i18n/strings';
 import { CATEGORIES, categoryLabel } from '../../src/lib/categories';
@@ -159,7 +159,7 @@ export default function SearchScreen() {
           style={[
             inputFont(query ? isUrduText(query) : isRTL),
             styles.input,
-            { color: theme.onSurface, textAlign: alignTo(isRTL ? 'right' : 'left', isRTL) },
+            { color: theme.onSurface, textAlign: isRTL ? 'right' : 'left' },
           ]}
           placeholder={s.search.placeholder}
           placeholderTextColor={theme.onSurfaceVariant}

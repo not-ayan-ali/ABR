@@ -1,4 +1,4 @@
-import type { TextStyle } from 'react-native';
+import { PixelRatio, TextStyle } from 'react-native';
 
 export type TextVariant = 'display' | 'title' | 'heading' | 'body' | 'label' | 'caption';
 
@@ -48,8 +48,10 @@ export const urduTextStyle = (fontSize: number, fontFamily: string): TextStyle =
   // Extra line height is split evenly above and below the letters
   const extra = below - FONT_DESCENT;
   const lineHeight = FONT_ASCENT + FONT_DESCENT + 2 * extra;
-  const paddingTop = Math.ceil(fontSize * (above - FONT_ASCENT - extra));
-  const giveBack = Math.floor((fontSize * (lineHeight - URDU_LINE_SPACE)) / 2);
+  // The phone's own text size setting enlarges the font and line height, but not padding
+  const shownSize = fontSize * PixelRatio.getFontScale();
+  const paddingTop = Math.ceil(shownSize * (above - FONT_ASCENT - extra));
+  const giveBack = Math.floor((shownSize * (lineHeight - URDU_LINE_SPACE)) / 2);
   return {
     fontFamily,
     fontSize,

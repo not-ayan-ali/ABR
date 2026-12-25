@@ -21,7 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [before, after]
+        include:
+          - { version: before, scale: 1.2 }
+          - { version: after, scale: 1.2 }
+          - { version: after, scale: 1.5 }
     env:
       EXPO_PUBLIC_DEMO: 1
       EXPO_NO_TELEMETRY: 1
@@ -55,4 +58,4 @@ jobs:
           profile: pixel_7
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/screens.sh
+          script: FONT_SCALE=${{ matrix.scale }} bash .github/screens.sh

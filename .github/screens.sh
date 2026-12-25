@@ -1,6 +1,9 @@
 #!/bin/bash
 # Used by the Android screens workflow
 apk=abr-mobile/android/app/build/outputs/apk/release/app-release.apk
+# Same size and text setting as the phone the problem was reported on
+adb shell wm density 424
+adb shell settings put system font_scale "$FONT_SCALE"
 adb install "$apk"
 app=$(node -p "require('./abr-mobile/app.json').expo.android.package")
 mkdir -p shots
