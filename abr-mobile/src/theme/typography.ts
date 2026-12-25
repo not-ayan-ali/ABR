@@ -29,27 +29,34 @@ const LATIN_FONTS: Record<TextVariant, string> = {
   caption: 'Inter_500Medium',
 };
 
-const URDU_LINE_HEIGHT = 2.2;
-
-// Measured from the font: Nastaliq letters rise up to 2.23x the font size above the
-// baseline and drop 0.68x below it, which is more than any comfortable line height.
-// Android cuts off whatever leaves the text's box, so the box gets padding to hold
-// the letters, and an equal negative margin so that the layout does not grow.
-// Fonts split the shortfall evenly: line box = ascent 1.904 + descent 0.596, minus 0.3.
-const URDU_PAD_TOP = 0.48;
-const URDU_PAD_BOTTOM = 0.26;
+// Android cuts off whatever leaves the text's box, and Nastaliq letters leave it: they
+// rise above and drop below what the font itself declares (all in multiples of the size).
+// - Below, only the line height can make room. Android may cut into bottom padding too,
+//   depending on how sizes round on that phone.
+// - Above, padding is safe.
+const FONT_ASCENT = 1.904;
+const FONT_DESCENT = 0.596;
+const REACH = {
+  regular: { above: 2.09, below: 0.65 },
+  bold: { above: 2.28, below: 0.73 },
+};
+// Space a line takes up in the layout. The rest is given back as negative margins.
+const URDU_LINE_SPACE = 2.2;
 
 export const urduTextStyle = (fontSize: number, fontFamily: string): TextStyle => {
-  const top = Math.ceil(fontSize * URDU_PAD_TOP);
-  const bottom = Math.ceil(fontSize * URDU_PAD_BOTTOM);
+  const { above, below } = /[67]00/.test(fontFamily) ? REACH.bold : REACH.regular;
+  // Extra line height is split evenly above and below the letters
+  const extra = below - FONT_DESCENT;
+  const lineHeight = FONT_ASCENT + FONT_DESCENT + 2 * extra;
+  const paddingTop = Math.ceil(fontSize * (above - FONT_ASCENT - extra));
+  const giveBack = Math.floor((fontSize * (lineHeight - URDU_LINE_SPACE)) / 2);
   return {
     fontFamily,
     fontSize,
-    lineHeight: Math.ceil(fontSize * URDU_LINE_HEIGHT),
-    paddingTop: top,
-    marginTop: -top,
-    paddingBottom: bottom,
-    marginBottom: -bottom,
+    lineHeight: Math.ceil(fontSize * lineHeight),
+    paddingTop,
+    marginTop: -paddingTop - giveBack,
+    marginBottom: -giveBack,
   };
 };
 
