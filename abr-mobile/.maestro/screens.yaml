@@ -95,3 +95,9 @@ appId: ${APP_ID}
 - swipe: { start: "50%, 80%", end: "50%, 20%" }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 21-app-icon
+- launchApp
+- extendedWaitUntil: { visible: "تازہ.ترین.ناول", timeout: 40000 }
+- tapOn: "(?s).*آخری.*چراغ.*"
+- tapOn: "(?s).*پڑھنا.*جاری.*رکھیں.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: 22-resumed

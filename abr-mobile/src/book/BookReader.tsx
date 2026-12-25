@@ -22,6 +22,9 @@ import { PageStack, TurningPage } from './TurningPage';
 
 const PAPER = { light: '#fffaf0', dark: '#1a2442' };
 const PAGE_PADDING = { side: 26, top: 26, bottom: 44 };
+// Lines set on their own can come out slightly wider than they were in the paragraph.
+// Pages are this much wider than measured, so that such a line does not wrap again.
+const SPARE_WIDTH = 18;
 const TURN_MS = 520;
 const DRAG_START = 8;
 const FLICK = 0.4; // points per millisecond
@@ -383,15 +386,21 @@ const PageContent = memo(function PageContent({
   if (page.kind === 'cover') return cover;
   if (page.kind === 'end') return end;
   const chapter = chapters[page.chapter];
+  const align = chapter.align ?? 'right';
+  const spare = {
+    left: { marginRight: -SPARE_WIDTH },
+    center: { marginHorizontal: -SPARE_WIDTH / 2 },
+    right: { marginLeft: -SPARE_WIDTH },
+  }[align];
 
   return (
     <View style={styles.page}>
       {page.isChapterStart && <ChapterHeading title={chapter.title} />}
-      <View style={{ gap: paragraphGap }}>
+      <View style={[{ gap: paragraphGap }, spare]}>
         {page.blocks.map((lines, index) => (
           <Text
             key={index}
-            style={[textStyle, { color: theme.onSurface, textAlign: chapter.align ?? 'right', userSelect: 'none' }]}
+            style={[textStyle, { color: theme.onSurface, textAlign: align, userSelect: 'none' }]}
             allowFontScaling={false}
             textBreakStrategy="simple"
           >
