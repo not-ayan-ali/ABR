@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearDeviceId, getDeviceId } from './deviceId';
+import { SEEN_KEY } from './notifications';
 import { supabase } from './supabase';
 
 const NAME_KEY = 'username';
@@ -29,6 +30,6 @@ export const deleteReaderData = async () => {
     const { error } = await supabase.from(table).delete().eq('device_id', deviceId);
     if (error) throw error;
   }
-  await AsyncStorage.multiRemove([NAME_KEY, ONBOARDED_KEY]);
+  await AsyncStorage.multiRemove([NAME_KEY, ONBOARDED_KEY, SEEN_KEY]);
   await clearDeviceId();
 };

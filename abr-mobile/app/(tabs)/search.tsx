@@ -42,8 +42,9 @@ const search = async (text: string, s: Strings): Promise<ResultSection[]> => {
       .limit(RESULT_LIMIT),
     supabase
       .from('episodes')
-      .select('id, title, novels!inner(title, cover_image_url)')
+      .select('id, title, novels!inner(title, format, cover_image_url)')
       .eq('status', 'published')
+      .neq('novels.format', 'short') // found by their own title already
       .or(`title.ilike.${containsPattern(text)}`)
       .limit(RESULT_LIMIT),
   ]);

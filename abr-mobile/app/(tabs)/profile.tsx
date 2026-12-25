@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookOpen, Heart, Pencil, Settings } from 'lucide-react-native';
+import { BookOpen, Heart, Pencil, Settings, Trophy, UserRound } from 'lucide-react-native';
 import { Button } from '../../src/components/Button';
 import { LinkRow } from '../../src/components/LinkRow';
 import { NovelRow } from '../../src/components/NovelRow';
@@ -13,6 +13,7 @@ import { useLanguage } from '../../src/i18n/LanguageProvider';
 import { fetchReadingHistory, HistoryItem } from '../../src/lib/history';
 import { showSaveFailed } from '../../src/lib/messages';
 import { getName, MAX_NAME_LENGTH, saveName } from '../../src/lib/profile';
+import { RewardSummary } from '../../src/rewards/RewardCards';
 import { radius, SCREEN_PADDING } from '../../src/theme/layout';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { inputFont, isUrduText } from '../../src/theme/typography';
@@ -122,7 +123,12 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      <LinkRow icon={Heart} label={s.favorites.title} onPress={() => router.push('/(tabs)/favorites')} />
+      <RewardSummary />
+      <View style={styles.links}>
+        <LinkRow icon={Trophy} label={s.rewards.title} onPress={() => router.push('/rewards')} />
+        <LinkRow icon={Heart} label={s.favorites.title} onPress={() => router.push('/(tabs)/favorites')} />
+        <LinkRow icon={UserRound} label={s.writer.title} onPress={() => router.push('/writer')} />
+      </View>
 
       <T variant="heading" style={styles.heading}>
         {s.profile.history}
@@ -194,5 +200,6 @@ const styles = StyleSheet.create({
   },
   editActions: { flexDirection: 'row', gap: 12, marginTop: 14 },
   editButton: { flex: 1, paddingHorizontal: 8 },
+  links: { gap: 10, marginTop: 12 },
   heading: { marginTop: 28, marginBottom: 12 },
 });

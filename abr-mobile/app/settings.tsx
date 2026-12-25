@@ -1,9 +1,10 @@
 import { ReactNode, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AArrowDown, AArrowUp, Compass, Shield, Trash2 } from 'lucide-react-native';
+import { AArrowDown, AArrowUp, Compass, Shield, Trash2, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
+import { Logo } from '../src/brand/Logo';
 import { Choices } from '../src/components/Choices';
 import { LinkRow } from '../src/components/LinkRow';
 import { T } from '../src/components/T';
@@ -11,6 +12,7 @@ import { IconButton, TopBar } from '../src/components/TopBar';
 import { useLanguage } from '../src/i18n/LanguageProvider';
 import { deleteReaderData } from '../src/lib/profile';
 import { useReadingFontSize } from '../src/lib/readingFontSize';
+import { useRewards } from '../src/rewards/RewardsProvider';
 import { radius, SCREEN_PADDING } from '../src/theme/layout';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { urduTextStyle } from '../src/theme/typography';
@@ -25,6 +27,7 @@ export default function SettingsScreen() {
   const { themeMode, setThemeMode, theme } = useTheme();
   const { language, setLanguage, s } = useLanguage();
   const { fontSize, increase, decrease } = useReadingFontSize();
+  const { resetRewards } = useRewards();
   const insets = useSafeAreaInsets();
 
   const startOver = (href: '/(tabs)' | '/onboarding') => {
@@ -41,6 +44,7 @@ export default function SettingsScreen() {
     setDeleting(true);
     try {
       await deleteReaderData();
+      await resetRewards();
       startOver('/onboarding');
     } catch {
       setDeleting(false);
@@ -101,6 +105,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title={s.settings.help}>
+          <LinkRow icon={UserRound} label={s.writer.title} onPress={() => router.push('/writer')} />
           <LinkRow icon={Compass} label={s.settings.tour} onPress={replayTour} />
           <LinkRow icon={Shield} label={s.settings.privacy} onPress={() => router.push('/privacy')} />
         </Section>
@@ -115,6 +120,9 @@ export default function SettingsScreen() {
           />
         </Section>
 
+        <View style={styles.logo}>
+          <Logo width={110} />
+        </View>
         <T variant="caption" align="center" color="onSurfaceVariant">
           {`ABR ${Constants.expoConfig?.version}`}
         </T>
@@ -141,5 +149,6 @@ const styles = StyleSheet.create({
   sectionContent: { gap: 10 },
   sample: { padding: 20, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   sizeRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 20, marginTop: 20 },
+  logo: { alignItems: 'center', marginBottom: 10 },
   size: { minWidth: 32 },
 });

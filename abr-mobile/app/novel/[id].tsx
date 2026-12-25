@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Heart, Star } from 'lucide-react-native';
+import { Heart, Star, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurredCover } from '../../src/components/BlurredCover';
 import { Button } from '../../src/components/Button';
 import { Cover } from '../../src/components/Cover';
+import { LinkRow } from '../../src/components/LinkRow';
 import { ErrorState, LoadingState } from '../../src/components/States';
 import { T } from '../../src/components/T';
 import { Tappable } from '../../src/components/Tappable';
@@ -157,6 +158,7 @@ export default function NovelDetails() {
   }
   if (!novel) return null;
 
+  const isBook = novel.format === 'book';
   const startEpisodeId = lastReadEpisodeId ?? firstEpisodeId;
 
   return (
@@ -209,7 +211,10 @@ export default function NovelDetails() {
         <View style={styles.badges}>
           <Badge text={categoryLabel(novel.category, s)} />
           {novel.age_rating ? <Badge text={novel.age_rating} /> : null}
-          <Badge text={s.novel.episodeCount(episodeCount)} />
+          {isBook && <Badge text={s.novel.book} />}
+          {novel.format !== 'short' && (
+            <Badge text={isBook ? s.novel.chapterCount(episodeCount) : s.novel.episodeCount(episodeCount)} />
+          )}
         </View>
 
         {startEpisodeId ? (
@@ -218,7 +223,13 @@ export default function NovelDetails() {
               label={lastReadEpisodeId ? s.novel.continue : s.novel.start}
               onPress={() => router.push(`/read/${startEpisodeId}`)}
             />
-            <Button kind="outline" label={s.novel.allEpisodes} onPress={() => router.push(`/novel/${id}/episodes`)} />
+            {episodeCount > 1 && (
+              <Button
+                kind="outline"
+                label={isBook ? s.novel.allChapters : s.novel.allEpisodes}
+                onPress={() => router.push(`/novel/${id}/episodes`)}
+              />
+            )}
           </View>
         ) : (
           <T align="center" color="onSurfaceVariant" style={styles.buttons}>
@@ -255,6 +266,7 @@ export default function NovelDetails() {
             ))}
           </View>
         </View>
+        <LinkRow icon={UserRound} label={s.writer.title} onPress={() => router.push('/writer')} />
       </ScrollView>
     </View>
   );
@@ -296,7 +308,7 @@ const styles = StyleSheet.create({
   buttons: { gap: 12, marginTop: 24 },
   section: { marginTop: 32 },
   heading: { marginBottom: 8 },
-  rateCard: { marginTop: 32, padding: 18, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  rateCard: { marginTop: 32, marginBottom: 12, padding: 18, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   rateStars: { flexDirection: 'row', justifyContent: 'center', marginTop: 4 },
   rateStar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

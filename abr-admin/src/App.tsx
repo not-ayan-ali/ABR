@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
-import { BookOpen, LogOut, Library, Plus, Search, Trash2, Edit, X, ArrowLeft, AlignLeft, AlignCenter, AlignRight, LayoutDashboard } from 'lucide-react'
+import { LogOut, Library, Plus, Search, Trash2, Edit, X, ArrowLeft, AlignLeft, AlignCenter, AlignRight, LayoutDashboard } from 'lucide-react'
 import DashboardPage from './pages/DashboardPage'
+
+type NovelFormat = 'serial' | 'book' | 'short'
+
+const FORMATS: Record<NovelFormat, string> = {
+  serial: 'Novel in episodes',
+  book: 'Complete book',
+  short: 'Short writing',
+}
 
 interface Novel {
   id: string
@@ -12,6 +20,7 @@ interface Novel {
   cover_image_url: string
   category: string
   age_rating: string
+  format: NovelFormat
   status: 'draft' | 'published'
   created_at: string
 }
@@ -64,6 +73,7 @@ export default function AdminApp() {
     synopsis: '',
     category: 'Romance',
     age_rating: '13+',
+    format: 'serial' as NovelFormat,
     status: 'draft' as 'draft' | 'published',
     cover_image_url: ''
   })
@@ -286,7 +296,7 @@ export default function AdminApp() {
       <div className="flex items-center justify-center min-h-screen bg-surface">
         <form onSubmit={handleLogin} className="p-8 border border-outline-variant rounded-md w-full max-w-md bg-surface-container-low">
           <div className="flex items-center gap-3 mb-6">
-            <BookOpen className="w-8 h-8 text-secondary" />
+            <img src="/logo.svg" alt="" className="w-20" />
             <h1 className="text-2xl font-bold text-on-surface">ABR Admin Login</h1>
           </div>
           {error && <div className="mb-4 p-3 bg-error/20 text-error rounded text-sm">{error}</div>}
@@ -349,7 +359,7 @@ export default function AdminApp() {
       <aside className="w-64 border-r border-outline-variant bg-surface flex flex-col justify-between">
         <div>
           <div className="p-6 flex items-center gap-3 border-b border-outline-variant">
-            <BookOpen className="w-6 h-6 text-secondary" />
+            <img src="/logo.svg" alt="" className="w-10" />
             <span className="font-bold text-lg text-on-surface">ABR Writer</span>
           </div>
           <ul className="p-4 space-y-2">
@@ -438,6 +448,7 @@ export default function AdminApp() {
                       synopsis: '',
                       category: 'Romance',
                       age_rating: '13+',
+                      format: 'serial',
                       status: 'draft',
                       cover_image_url: ''
                     })
@@ -480,7 +491,10 @@ export default function AdminApp() {
                             <div className="font-urdu text-base text-on-surface">{novel.title}</div>
                             <div className="font-urdu text-xs text-on-surface-variant">{novel.author}</div>
                           </td>
-                          <td className="p-4 text-on-surface-variant">{novel.category}</td>
+                          <td className="p-4 text-on-surface-variant">
+                            {novel.category}
+                            <div className="text-xs">{FORMATS[novel.format]}</div>
+                          </td>
                           <td className="p-4 text-on-surface-variant">{novel.age_rating}</td>
                           <td className="p-4">
                             <span className={`px-2 py-0.5 rounded text-xs font-medium border ${
@@ -507,6 +521,7 @@ export default function AdminApp() {
                                   synopsis: novel.synopsis || '',
                                   category: novel.category || 'Romance',
                                   age_rating: novel.age_rating || '13+',
+                                  format: novel.format || 'serial',
                                   status: novel.status || 'draft',
                                   cover_image_url: novel.cover_image_url || ''
                                 })
@@ -697,6 +712,9 @@ export default function AdminApp() {
                     <option value="Drama">Drama</option>
                     <option value="Historical">Historical</option>
                     <option value="Fantasy">Fantasy</option>
+                    <option value="Poetry">Poetry</option>
+                    <option value="Short Story">Short Story</option>
+                    <option value="Essay">Essay</option>
                   </select>
                 </div>
 
@@ -713,6 +731,24 @@ export default function AdminApp() {
                     <option value="18+">18+</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-on-surface-variant mb-1 uppercase font-medium">Type</label>
+                <select
+                  value={formData.format}
+                  onChange={(e) => setFormData({ ...formData, format: e.target.value as NovelFormat })}
+                  className="w-full px-3 py-2 bg-surface border border-outline-variant rounded text-on-surface text-sm focus:outline-none focus:border-secondary"
+                >
+                  {Object.entries(FORMATS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-on-surface-variant mt-1">
+                  {formData.format === 'book' && 'Readers turn its pages. Add each chapter as an episode.'}
+                  {formData.format === 'short' && 'Appears under Short Writings. Add the text as a single episode.'}
+                  {formData.format === 'serial' && 'Readers are notified of every new episode.'}
+                </p>
               </div>
 
               <div>

@@ -1,6 +1,9 @@
 export type PublishStatus = 'draft' | 'published';
 export type TextAlignment = 'left' | 'center' | 'right';
 
+/** How a work is read: in episodes, as a whole book with pages, or as one short piece. */
+export type NovelFormat = 'serial' | 'book' | 'short';
+
 export interface Novel {
   id: string;
   title: string;
@@ -9,6 +12,7 @@ export interface Novel {
   cover_image_url: string | null;
   category: string;
   age_rating: string | null;
+  format: NovelFormat;
   status: PublishStatus;
   created_at: string;
 }

@@ -8,48 +8,84 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
+import { LOGO_IVORY } from '../brand/Logo';
+import {
+  BOOK,
+  BOOK_PAGES,
+  FEATHER,
+  LETTER_R,
+  LETTERS_AB,
+  LOGO_HEIGHT,
+  LOGO_WIDTH,
+  RING_BOTTOM,
+  RING_BOTTOM_LENGTH,
+  RING_TOP,
+  RING_TOP_LENGTH,
+} from '../brand/logoPaths';
 import { T } from '../components/T';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { darkTheme } from '../theme/colors';
-import { BOOK_DASH, BOOK_PATH, LETTERS_PATH, LOGO_HEIGHT, LOGO_WIDTH } from './logoPaths';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedG = Animated.createAnimatedComponent(G);
 
-const DRAW_MS = 1100;
-const FILL_DELAY_MS = 850;
-const LETTERS_DELAY_MS = 1150;
-const LEAVE_DELAY_MS = 2300;
+const LOGO_SIZE = 230;
+const GOLD = darkTheme.secondary;
+const easeOut = Easing.out(Easing.cubic);
+
+// When each part starts, in milliseconds
+const BOOK_AT = 350;
+const LETTERS_AT = 750;
+const FEATHER_AT = 1150;
+const TAGLINE_AT = 1450;
+const LEAVE_AT = 2700;
 
 /**
- * Plays over the app when it opens: the quill and book are drawn in gold, the name
- * and tagline follow, then it all lifts away. Always navy, to match the system splash
- * screen shown just before it.
+ * Plays over the app when it opens: the ring of the logo is drawn, the book, letters
+ * and quill settle into it, the tagline follows, then it all lifts away. Always navy,
+ * to match the system splash screen shown just before it.
  */
 export function LaunchAnimation({ onDone }: { onDone: () => void }) {
   const { s } = useLanguage();
-  const draw = useSharedValue(0);
-  const fill = useSharedValue(0);
+  const ring = useSharedValue(0);
+  const book = useSharedValue(0);
   const letters = useSharedValue(0);
+  const feather = useSharedValue(0);
+  const tagline = useSharedValue(0);
   const leave = useSharedValue(0);
 
   useEffect(() => {
-    draw.value = withTiming(1, { duration: DRAW_MS, easing: Easing.inOut(Easing.cubic) });
-    fill.value = withDelay(FILL_DELAY_MS, withTiming(1, { duration: 450 }));
-    letters.value = withDelay(LETTERS_DELAY_MS, withTiming(1, { duration: 550, easing: Easing.out(Easing.cubic) }));
+    ring.value = withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.cubic) });
+    book.value = withDelay(BOOK_AT, withTiming(1, { duration: 650, easing: easeOut }));
+    letters.value = withDelay(LETTERS_AT, withTiming(1, { duration: 650, easing: easeOut }));
+    feather.value = withDelay(FEATHER_AT, withTiming(1, { duration: 700, easing: easeOut }));
+    tagline.value = withDelay(TAGLINE_AT, withTiming(1, { duration: 600, easing: easeOut }));
     leave.value = withDelay(
-      LEAVE_DELAY_MS,
+      LEAVE_AT,
       withTiming(1, { duration: 450, easing: Easing.in(Easing.cubic) }, () => scheduleOnRN(onDone))
     );
-  }, [draw, fill, leave, letters, onDone]);
+  }, [book, feather, leave, letters, onDone, ring, tagline]);
 
-  const outline = useAnimatedProps(() => ({ strokeDashoffset: BOOK_DASH * (1 - draw.value) }));
-  const bookFill = useAnimatedProps(() => ({ fillOpacity: fill.value }));
-  const lettersFill = useAnimatedProps(() => ({ fillOpacity: letters.value }));
-  const tagline = useAnimatedStyle(() => ({
-    opacity: letters.value,
-    transform: [{ translateY: 14 * (1 - letters.value) }],
+  const ringTop = useAnimatedProps(() => ({
+    strokeDashoffset: RING_TOP_LENGTH * (1 - ring.value),
+    fillOpacity: Math.max(ring.value * 3 - 2, 0),
+  }));
+  const ringBottom = useAnimatedProps(() => ({
+    strokeDashoffset: RING_BOTTOM_LENGTH * (1 - ring.value),
+    fillOpacity: Math.max(ring.value * 3 - 2, 0),
+  }));
+  const bookIn = useAnimatedProps(() => ({ opacity: book.value, y: 60 * (1 - book.value) }));
+  const lettersIn = useAnimatedProps(() => ({ opacity: letters.value, y: -40 * (1 - letters.value) }));
+  const featherIn = useAnimatedProps(() => ({
+    opacity: feather.value,
+    x: 120 * (1 - feather.value),
+    y: -160 * (1 - feather.value),
+  }));
+  const taglineIn = useAnimatedStyle(() => ({
+    opacity: tagline.value,
+    transform: [{ translateY: 14 * (1 - tagline.value) }],
   }));
   const screen = useAnimatedStyle(() => ({ opacity: 1 - leave.value }));
   const logo = useAnimatedStyle(() => ({ transform: [{ scale: 1 + leave.value * 0.18 }] }));
@@ -57,22 +93,43 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.screen, screen]}>
       <Animated.View style={logo}>
-        <Svg width={LOGO_WIDTH} height={LOGO_HEIGHT} viewBox={`-2 -2 ${LOGO_WIDTH + 4} ${LOGO_HEIGHT + 4}`}>
-          <AnimatedPath d={BOOK_PATH} fill={darkTheme.secondary} fillRule="evenodd" animatedProps={bookFill} />
+        <Svg
+          width={LOGO_SIZE}
+          height={(LOGO_SIZE * LOGO_HEIGHT) / LOGO_WIDTH}
+          viewBox={`-6 -6 ${LOGO_WIDTH + 12} ${LOGO_HEIGHT + 12}`}
+        >
           <AnimatedPath
-            d={BOOK_PATH}
-            fill="none"
-            stroke={darkTheme.secondary}
-            strokeWidth={1.4}
-            strokeDasharray={[BOOK_DASH, BOOK_DASH]}
-            animatedProps={outline}
+            d={RING_TOP}
+            fill={LOGO_IVORY}
+            stroke={LOGO_IVORY}
+            strokeWidth={2.5}
+            strokeDasharray={[RING_TOP_LENGTH, RING_TOP_LENGTH]}
+            animatedProps={ringTop}
           />
-          <AnimatedPath d={LETTERS_PATH} fill={darkTheme.secondary} fillRule="evenodd" animatedProps={lettersFill} />
+          <AnimatedPath
+            d={RING_BOTTOM}
+            fill={GOLD}
+            stroke={GOLD}
+            strokeWidth={2.5}
+            strokeDasharray={[RING_BOTTOM_LENGTH, RING_BOTTOM_LENGTH]}
+            animatedProps={ringBottom}
+          />
+          <AnimatedG animatedProps={bookIn}>
+            <Path d={BOOK} fill={LOGO_IVORY} fillRule="evenodd" />
+            <Path d={BOOK_PAGES} fill={GOLD} fillRule="evenodd" />
+          </AnimatedG>
+          <AnimatedG animatedProps={lettersIn}>
+            <Path d={LETTERS_AB} fill={LOGO_IVORY} fillRule="evenodd" />
+            <Path d={LETTER_R} fill={GOLD} fillRule="evenodd" />
+          </AnimatedG>
+          <AnimatedG animatedProps={featherIn}>
+            <Path d={FEATHER} fill={GOLD} fillRule="evenodd" />
+          </AnimatedG>
         </Svg>
       </Animated.View>
-      <Animated.View style={[styles.tagline, tagline]}>
+      <Animated.View style={[styles.tagline, taglineIn]}>
         <View style={styles.rule} />
-        <T align="center" style={{ color: darkTheme.onSurfaceVariant }}>
+        <T variant="heading" align="center" style={{ color: darkTheme.onSurfaceVariant }}>
           {s.appTagline}
         </T>
       </Animated.View>
@@ -83,5 +140,5 @@ export function LaunchAnimation({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   screen: { backgroundColor: darkTheme.background, alignItems: 'center', justifyContent: 'center' },
   tagline: { alignSelf: 'stretch', marginTop: 28 },
-  rule: { width: 48, height: 1, alignSelf: 'center', backgroundColor: darkTheme.secondary, marginBottom: 16 },
+  rule: { width: 48, height: 1, alignSelf: 'center', backgroundColor: GOLD, marginBottom: 16 },
 });
