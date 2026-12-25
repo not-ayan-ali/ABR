@@ -50,6 +50,7 @@ export function FeaturedCarousel({ slides }: { slides: FeaturedSlide[] }) {
       <View style={styles.frame} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <ScrollView
           ref={scrollRef}
+          style={styles.scroll}
           horizontal
           pagingEnabled
           scrollEnabled={slides.length > 1}
@@ -128,8 +129,10 @@ function Slide({ kind, novel, onPress }: FeaturedSlide & { onPress: () => void }
 }
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, flexShrink: 0 },
   frame: { direction: 'ltr', borderRadius: radius.lg, overflow: 'hidden' },
-  card: { flex: 1, padding: 16, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  // Not `flex: 1`, which lets the card collapse where the height around it is fixed
+  card: { flexGrow: 1, padding: 16, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   label: {
     flexDirection: 'row',
     alignItems: 'center',

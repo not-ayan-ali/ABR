@@ -4,6 +4,8 @@ appId: ${APP_ID}
     clearState: true
 - takeScreenshot: 00-launch-a
 - takeScreenshot: 00-launch-b
+- takeScreenshot: 00-launch-c
+- takeScreenshot: 00-launch-d
 - extendedWaitUntil: { visible: "نام.لکھیں", timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 01-name
@@ -28,8 +30,10 @@ appId: ${APP_ID}
 - takeScreenshot: 05-home-buttons
 - tapOn: "مختصر.تحریریں"
 - waitForAnimationToEnd: { timeout: 1500 }
+- swipe: { start: "50%, 70%", end: "50%, 45%" }
+- waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 06-shorts
-- tapOn: ".*بارش کی دستک.*"
+- tapOn: "(?s).*بارش.*دستک.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - extendedWaitUntil: { visible: ".*پوائنٹس.*", timeout: 12000, optional: true }
 - takeScreenshot: 07-poem
@@ -37,7 +41,7 @@ appId: ${APP_ID}
 - tapOn: { text: ".*اطلاعات.*" }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 08-notifications
-- tapOn: ".*آخری.چراغ.*"
+- tapOn: "(?s).*آخری.*چراغ.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 09-book
 - tapOn: "پڑھنا.شروع.کریں"
@@ -69,7 +73,7 @@ appId: ${APP_ID}
 - waitForAnimationToEnd: { timeout: 1500 }
 - swipe: { start: "50%, 80%", end: "50%, 15%" }
 - swipe: { start: "50%, 80%", end: "50%, 15%" }
-- tapOn: "مصنف.کے.بارے.میں"
+- tapOn: "(?s).*مصنف.*کے.*بارے.*میں.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: 17-writer
 - swipe: { start: "50%, 80%", end: "50%, 15%" }
