@@ -14,7 +14,7 @@
   - Reader ratings are editable (one rating per device per novel, upserted on subsequent submissions).
   - A work has a type (`novels.format`): `serial` is read in episodes, `book` is a complete book with turning pages (its episodes are the chapters), and `short` is one short piece, listed under Short Writings on Home.
   - Home's main spot slides between the most read novel (distinct readers, from the `novel_read_counts` view) and the newest one.
-  - Points, levels and the daily streak are kept only on the phone (`src/rewards/`): 5 points per reading day, 10 per finished episode, chapter or writing, 50 for every seventh day in a row.
+  - Points, levels and the daily streak are kept only on the phone (`src/rewards/`): 5 points per reading day, 10 per finished episode, chapter or writing, 50 for every seventh day in a row. The top of the six levels, اہلِ ادب, takes 12,000 points.
   - The writer's introduction and links (WhatsApp channel, Facebook, Gmail) are in `src/i18n/strings.ts` and `src/lib/writer.ts`.
   - Theme switching supports both Dark mode (default navy) and Light mode ("book paper" warm cream), controllable via Settings and defaulting to system theme.
 - **Non-Goals (v1):**

@@ -1,7 +1,7 @@
 export const POINTS = { daily: 5, finished: 10, week: 50 };
 
 /** Points needed for each level, in the order of the names in strings.ts. */
-export const LEVELS = [0, 50, 150, 350, 700, 1200];
+export const LEVELS = [0, 500, 1500, 3500, 7000, 12000];
 
 export interface Rewards {
   points: number;

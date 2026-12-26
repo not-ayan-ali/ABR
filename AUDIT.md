@@ -77,7 +77,7 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 1. Re-run `supabase/schema.sql`, then add the writer to `admins` (README, Supabase Setup, step 4). Until then the admin panel refuses everyone.
 2. Switch off public sign-ups in Supabase.
 3. Deploy `abr-admin` and `abr-website`, then set `EXPO_PUBLIC_PRIVACY_POLICY_URL`.
-4. Create the Expo and Google Play accounts ($25), and the store listing.
+4. Create the Expo account and build the public APK for the website (README). Google Play ($25) and the store listing come later.
 
 **Known limits**
 - The mobile build tools still have advisories with no safe fix yet. Check again when Expo updates.

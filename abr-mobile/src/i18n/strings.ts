@@ -336,7 +336,7 @@ const en: Strings = {
     streak: (days) => (days === 1 ? '1 day streak' : `${days} day streak`),
     startStreak: 'Read today to start a streak',
     level: (level) => `Level ${level}`,
-    levels: ['New reader', 'Keen reader', 'Refined reader', 'Book friend', 'Book lover', 'Person of letters'],
+    levels: ['New reader', 'Keen reader', 'Refined reader', 'Book friend', 'Book lover', 'Ahl-e-Adab'],
     toNext: (points, level) => `${points} points to “${level}”`,
     topLevel: 'You are at the highest level',
     allLevels: 'All levels',
