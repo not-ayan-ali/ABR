@@ -31,19 +31,44 @@ export default function WriterScreen() {
         <T align="center" color="accentText" style={styles.role}>
           {s.writer.role}
         </T>
+        <View style={styles.icons}>
+          <WriterLinks />
+        </View>
         <View style={[styles.rule, { backgroundColor: theme.secondary }]} />
-        {s.writer.bio.map((paragraph) => (
-          <T key={paragraph} style={styles.paragraph}>
-            {paragraph}
+        <Paragraphs texts={s.writer.bio} />
+        <T variant="heading" color="accentText" style={styles.heading}>
+          {s.writer.worksTitle}
+        </T>
+        <Paragraphs texts={s.writer.works} />
+
+        <View style={[styles.quote, { backgroundColor: theme.surfaceContainer, borderColor: theme.secondary }]}>
+          <T align="center" color="accentText">
+            {s.writer.quote}
+          </T>
+        </View>
+        <T variant="heading" align="center">
+          {s.writer.signature}
+        </T>
+        {[s.writer.role, ...s.writer.facts].map((fact) => (
+          <T key={fact} variant="caption" align="center" color="onSurfaceVariant">
+            {fact}
           </T>
         ))}
-        <T variant="heading" style={styles.contact}>
+        <T variant="heading" style={styles.heading}>
           {s.writer.contact}
         </T>
         <WriterLinks labelled />
       </ScrollView>
     </View>
   );
+}
+
+function Paragraphs({ texts }: { texts: string[] }) {
+  return texts.map((text) => (
+    <T key={text} style={styles.paragraph}>
+      {text}
+    </T>
+  ));
 }
 
 const styles = StyleSheet.create({
@@ -57,7 +82,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   role: { marginTop: 4 },
+  icons: { alignItems: 'center', marginTop: 16 },
   rule: { width: 56, height: 2, borderRadius: radius.pill, alignSelf: 'center', marginTop: 16, marginBottom: 24 },
   paragraph: { marginBottom: 14 },
-  contact: { marginTop: 18, marginBottom: 12 },
+  quote: { padding: 20, marginTop: 14, marginBottom: 22, borderRadius: radius.lg, borderWidth: 1 },
+  heading: { marginTop: 18, marginBottom: 12 },
 });

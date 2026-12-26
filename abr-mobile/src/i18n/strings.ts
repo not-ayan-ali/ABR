@@ -133,12 +133,25 @@ const ur = {
   writer: {
     title: 'مصنف کے بارے میں',
     name: 'احسن بن رمضان',
-    role: 'ادیب، شاعر اور ناول نگار',
+    role: 'اردو ناول نگار و قلم کار',
     bio: [
-      'احسن بن رمضان ایک اردو ادیب، شاعر اور ناول نگار ہیں۔ انہوں نے کم عمری ہی میں ادب کی دنیا میں قدم رکھا اور اپنی منفرد سوچ، گہرے مشاہدے کی صلاحیت اور حساس قلم کے ذریعے قاریوں کے دلوں میں خاص مقام بنا لیا۔',
-      'ان کی تحریروں میں محبت، جذبات، سسپنس، حقیقت پسندی اور انسانی رویوں کی گہرائی کو بخوبی اجاگر کیا گیا ہے۔',
-      'احسن بن رمضان کا ماننا ہے کہ لکھنا صرف الفاظ کا کھیل نہیں بلکہ احساسات کو زندہ کرنے اور معاشرے میں مثبت سوچ و شعور پیدا کرنے کا ایک ذریعہ ہے۔',
-      'وہ مسلسل لکھنے، سیکھنے اور بہتر تحریر پیش کرنے کے عمل میں مصروف ہیں اور اردو ادب کی خدمت کو اپنا مشن سمجھتے ہیں۔',
+      'احسن بن رمضان اردو ادب سے وابستہ ایک نوجوان ناول نگار اور قلم کار ہیں، جنہوں نے 2019ء میں اپنے ادبی سفر کا آغاز کیا۔ تحریر سے وابستگی اور تخلیقی اظہار کے شوق نے انہیں ناول نگاری کی جانب راغب کیا، جہاں انہوں نے انسانی جذبات، معاشرتی رویوں، نفسیاتی کیفیات اور زندگی کے مختلف پہلوؤں کو اپنی کہانیوں کا موضوع بنایا۔',
+      'ان کے نزدیک ادب محض الفاظ کی ترتیب یا واقعات کی منظرکشی کا نام نہیں، بلکہ انسانی احساسات، تجربات اور مشاہدات کو ایک بامعنی انداز میں پیش کرنے کا ذریعہ ہے۔ ان کی تحریری دلچسپی کا دائرہ کسی ایک موضوع تک محدود نہیں۔ محبت، نفرت، وفا، بے وفائی، انتقام، جرائم، رشتوں کی پیچیدگیاں اور انسانی نفسیات جیسے موضوعات ان کے تخلیقی رجحانات کا حصہ ہیں۔',
+      'احسن بن رمضان کے تحریری مزاج میں رومانوی ادب کے ساتھ سسپنس، مسٹری، کرائم اور تھرلر کو بھی نمایاں اہمیت حاصل ہے۔ وہ ایسی کہانیوں میں دل چسپی رکھتے ہیں جن میں کرداروں کی اپنی ایک الگ شخصیت ہو، واقعات کے پیچھے کوئی مقصد پوشیدہ ہو اور کہانی کا ہر موڑ قاری کے لیے ایک نیا سوال پیدا کرے۔ ان کے نزدیک ایک کامیاب ناول وہ ہے جو قاری کو صرف آغاز سے انجام تک نہ لے جائے بلکہ اختتام کے بعد بھی اس کے ذہن میں اپنی جگہ برقرار رکھے۔',
+      'ناول نگاری کے ساتھ اردو ادب کو جدید ڈیجیٹل ذرائع سے ہم آہنگ کرنے میں بھی ان کی دل چسپی رہی ہے۔ اسی تخلیقی سوچ کے تحت انہوں نے ABR کے نام سے ایک ایپ تیار کی، جس کے ذریعے اپنے ادبی کام کو قارئین تک پہنچانے اور مطالعے کے لیے ایک ڈیجیٹل پلیٹ فارم فراہم کرنے کی کوشش کی ہے۔ ان کے لیے یہ ایپ محض ایک تکنیکی منصوبہ نہیں بلکہ ادب سے اپنی وابستگی کو ایک نئے انداز میں آگے بڑھانے کی کاوش بھی ہے۔',
+    ],
+    worksTitle: 'تصانیف',
+    works: [
+      'ان کے ادبی سفر میں دو ناول نمایاں حیثیت رکھتے ہیں۔ پہلا ناول ’’محبت ہے تم سے‘‘ رومانوی جذبات، اغوا، سسپنس اور پراسرار واقعات پر مبنی ہے، جبکہ دوسرا ناول ’’قاتل محبوبہ‘‘ محبت، قتل، جرائم اور نفسیاتی کشمکش کے گرد تشکیل پاتا ہے۔ دونوں ناول موضوع اور کہانی کے اعتبار سے الگ شناخت رکھتے ہیں اور ان کے تخلیقی رجحانات کی عکاسی کرتے ہیں۔',
+      'احسن بن رمضان کے نزدیک ناول نگاری ایک مسلسل سیکھنے اور تخلیق کرنے کا عمل ہے۔ وہ کرداروں کی نفسیات، مکالموں کی معنویت، واقعات کی ترتیب اور کہانی کے مجموعی تاثر کو خصوصی اہمیت دیتے ہیں۔ ان کی کوشش ہے کہ ہر نئی تحریر اپنے موضوع اور انداز کے اعتبار سے ایک الگ شناخت رکھے اور قارئین کو مطالعے کا ایک نیا تجربہ فراہم کرے۔',
+      'ان کا ادبی سفر ابھی جاری ہے اور وہ اردو ادب میں اپنی ایک مستقل شناخت قائم کرنے کے خواہاں ہیں۔ ان کی دلچسپی صرف مخصوص موضوعات تک محدود رہنے کے بجائے مختلف النوع کہانیوں اور انسانی زندگی کے متنوع پہلوؤں کو قلم بند کرنے میں ہے۔ وہ اس بات پر یقین رکھتے ہیں کہ ایک قلم کار کی اصل پہچان اس کے الفاظ سے نہیں بلکہ ان اثرات سے بنتی ہے جو اس کی تحریریں قارئین کے ذہنوں اور دلوں میں چھوڑ جاتی ہیں۔',
+    ],
+    quote:
+      '’’میں ایسی کہانیاں تخلیق کرنا چاہتا ہوں جن کے کردار صفحات سے آگے بھی زندہ رہیں، جن کے واقعات قاری کو سوچنے پر مجبور کریں اور جنہیں پڑھنے کے بعد کہانی ختم ہو جائے، مگر اس کا احساس باقی رہے۔‘‘',
+    signature: 'احسن بن رمضان (الف)',
+    facts: [
+      'آغازِ ادبی سفر: 2019ء',
+      'ڈیجیٹل منصوبہ: ABR ایپ',
     ],
     contact: 'رابطہ کریں',
     whatsapp: 'واٹس ایپ چینل',
@@ -309,12 +322,25 @@ const en: Strings = {
   writer: {
     title: 'About the writer',
     name: 'Ahsan bin Ramzan',
-    role: 'Writer, poet and novelist',
+    role: 'Urdu novelist and writer',
     bio: [
-      'Ahsan bin Ramzan is an Urdu writer, poet and novelist. He entered the world of literature at a young age and won a special place in the hearts of readers with his distinctive thinking, deep observation and sensitive pen.',
-      'His writing brings out love, emotion, suspense, realism and the depth of human behaviour.',
-      'Ahsan bin Ramzan believes that writing is not just a play of words, but a way to bring feelings to life and to build positive thinking and awareness in society.',
-      'He keeps writing, learning and working to offer better work, and sees serving Urdu literature as his mission.',
+      'Ahsan bin Ramzan is a young novelist and writer of Urdu literature who began his literary journey in 2019. His attachment to writing and his love of creative expression drew him to the novel, where he took human emotions, social attitudes, states of mind and the many sides of life as the subjects of his stories.',
+      'To him, literature is not merely an arrangement of words or a depiction of events, but a way to present human feelings, experiences and observations meaningfully. His interests as a writer are not limited to one subject. Love, hatred, loyalty, betrayal, revenge, crime, the complexities of relationships and human psychology are all part of his creative leanings.',
+      'Alongside romance, suspense, mystery, crime and thrillers hold an important place in his writing. He is drawn to stories whose characters have a personality of their own, whose events hide a purpose, and whose every turn raises a new question for the reader. To him, a successful novel does not just take the reader from beginning to end, but keeps its place in the mind after it is over.',
+      'Besides writing novels, he has long been interested in bringing Urdu literature together with modern digital media. With this in mind he created an app named ABR, an effort to bring his literary work to readers and give them a digital platform for reading. For him the app is not just a technical project, but also a way to carry his attachment to literature forward in a new form.',
+    ],
+    worksTitle: 'Works',
+    works: [
+      'Two novels stand out in his literary journey. The first, “Mohabbat Hai Tum Se”, is built on romance, abduction, suspense and mysterious events, while the second, “Qatil Mehbooba”, revolves around love, murder, crime and psychological conflict. Each novel has its own identity in subject and story, and both reflect his creative leanings.',
+      'To Ahsan bin Ramzan, writing novels is a continuous process of learning and creating. He gives special importance to the psychology of characters, the meaning of dialogue, the order of events and the overall impression of a story. He strives to give every new work an identity of its own in subject and style, and readers a new reading experience.',
+      'His literary journey is still under way, and he hopes to establish a lasting identity in Urdu literature. Rather than staying within particular subjects, he wants to write many kinds of stories and the varied sides of human life. He believes that a writer is truly known not by words, but by the impressions the writing leaves on the minds and hearts of readers.',
+    ],
+    quote:
+      '“I want to create stories whose characters live on beyond the pages, whose events make the reader think, and which, once read, may end as stories but leave their feeling behind.”',
+    signature: 'Ahsan bin Ramzan (Alif)',
+    facts: [
+      'Literary journey began: 2019',
+      'Digital project: the ABR app',
     ],
     contact: 'Get in touch',
     whatsapp: 'WhatsApp channel',
