@@ -1,6 +1,6 @@
 # ABR — Urdu Novel Reading & Publishing Platform
 
-ABR is a serialized Urdu novel reading and publishing platform consisting of three projects:
+ABR is an Urdu reading and publishing platform for novels, poetry and short writings, consisting of three projects:
 1. **`abr-admin`**: A web dashboard for the writer to manage novels and episodes and view analytics. Built with React, Vite, TypeScript, and Tailwind CSS.
 2. **`abr-mobile`**: The reader-facing mobile application built with React Native and Expo (Expo Router), featuring an Urdu (right-to-left) and English interface, a guided tour, Noto Nastaliq Urdu typography, device-based profiles, reading progress tracking, favorites, and themes.
 3. **`abr-website`**: A one-page Urdu landing page. Plain HTML, no build step.
@@ -36,7 +36,8 @@ The latest audit, with what was fixed and what is left, is in [`AUDIT.md`](AUDIT
 
 > **Updating an existing project:** re-run `schema.sql`, then do step 4 straight
 > away. Until then the admin panel refuses everyone, including the writer. The
-> reader app is not affected.
+> reader app is not affected. Run the script **before** releasing a new version of
+> the reader app, which may need its new columns and views.
 
 ### 2. Running `abr-admin`
 ```bash
@@ -89,8 +90,8 @@ variables): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Do not set
 
 ### Deploying `abr-website`
 Connect the repository as a second Netlify site with the base directory
-`abr-website`. When the app is live, swap the "coming soon" label in
-`index.html` for the Play Store link (the link is in a comment there).
+`abr-website`. When the public APK is ready, swap the "coming soon" label in
+`index.html` for the download link (the link is in a comment there).
 
 ### Test APK
 The **Test APK** workflow (GitHub > Actions) builds an APK that installs directly
@@ -100,7 +101,23 @@ your real data, add `EXPO_PUBLIC_SUPABASE_URL` and
 `EXPO_PUBLIC_SUPABASE_ANON_KEY` once, as repository **variables** under
 Settings > Secrets and variables > Actions. The finished APK is under
 "Artifacts" on the run's page. It is signed with a debug key, so it cannot be
-uploaded to the Play Store.
+uploaded to the Play Store or offered to readers: anyone could sign an "update" for
+it, and phones refuse to replace it with a properly signed version.
+
+### The APK for the website
+The app is offered on the website first and on Google Play later. Build the public
+APK with EAS, which creates and keeps a private signing key. Do the login and
+`env:create` steps from the next section first, then:
+
+```bash
+cd abr-mobile
+npx eas-cli build --platform android --profile website
+```
+
+Download the APK, save it as `abr-website/abr.apk` and swap the label as described
+under "Deploying `abr-website`". Keep the same Expo account: every later version must
+be signed with the same key. When the app goes to Google Play, give Play that key too
+(Play Console > App signing), so that readers who installed from the website can update.
 
 ### Building `abr-mobile` for release
 `eas.json` is configured (`production` profile builds an Android App

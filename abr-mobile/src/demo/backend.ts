@@ -1,4 +1,4 @@
-import { episodes, novels, otherRatings } from './data';
+import { episodes, notifications, novels, otherRatings, otherReaders } from './data';
 
 // Stands in for Supabase in the preview build (EXPO_PUBLIC_DEMO=1), so the screens
 // can be tried without a project. Answers only the requests this app makes, and
@@ -13,6 +13,7 @@ const tables: Record<string, Row[]> = {
   favorites: [],
   ratings: [],
   reading_progress: [],
+  notifications,
 };
 
 const UNIQUE_KEYS: Record<string, string[]> = {
@@ -30,6 +31,12 @@ const withRelations = (table: string, row: Row): Row => {
     case 'episodes':
     case 'favorites':
       return { ...row, novels: novelOf(row.novel_id) };
+    case 'notifications':
+      return {
+        ...row,
+        novels: novelOf(row.related_novel_id),
+        episodes: episodes.find((item) => item.id === row.related_episode_id) ?? null,
+      };
     case 'reading_progress': {
       const episode = episodes.find((item) => item.id === row.episode_id)!;
       return { ...row, episodes: { ...episode, novels: novelOf(episode.novel_id) } };
@@ -47,6 +54,14 @@ const ratingSummaries = (): Row[] =>
     if (total === 0) return [];
     const average = mine.reduce((acc, row) => acc + row.rating, sum) / total;
     return [{ novel_id: id, rating_count: total, avg_rating: Math.round(average * 10) / 10 }];
+  });
+
+const readCounts = (): Row[] =>
+  novels.map(({ id, format }) => {
+    const mine = tables.reading_progress.some(
+      (row) => row.progress_percent > 0 && episodes.find((item) => item.id === row.episode_id)?.novel_id === id
+    );
+    return { novel_id: id, format, readers: (otherReaders[id] ?? 0) + (mine ? 1 : 0) };
   });
 
 const readPath = (row: Row, path: string) => path.split('.').reduce<any>((value, key) => value?.[key], row);
@@ -74,6 +89,7 @@ const matches = (row: Row, params: URLSearchParams) => {
     const value = readPath(row, column);
     const operand = condition.slice(condition.indexOf('.') + 1);
     if (condition.startsWith('eq.')) ok = ok && String(value) === operand;
+    if (condition.startsWith('neq.')) ok = ok && String(value) !== operand;
     if (condition.startsWith('gte.')) ok = ok && Number(value) >= Number(operand);
   });
   return ok;
@@ -86,7 +102,11 @@ const reply = (status: number, body?: unknown) =>
   });
 
 const select = (table: string, params: URLSearchParams, single: boolean) => {
-  const source = table === 'novel_rating_summaries' ? ratingSummaries() : tables[table];
+  const views: Record<string, () => Row[]> = {
+    novel_rating_summaries: ratingSummaries,
+    novel_read_counts: readCounts,
+  };
+  const source = views[table]?.() ?? tables[table];
   let rows = source.map((row) => withRelations(table, row)).filter((row) => matches(row, params));
 
   const [column, direction] = (params.get('order') ?? '').split('.');

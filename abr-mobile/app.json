@@ -13,7 +13,8 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundColor": "#08122d"
+        "backgroundColor": "#ffffff",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "package": "com.abr.novelreader",
       "allowBackup": false,

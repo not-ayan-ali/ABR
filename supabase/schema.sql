@@ -100,6 +100,12 @@ alter table episodes drop constraint if exists episodes_text_align_check;
 alter table episodes add constraint episodes_text_align_check
   check (text_align in ('left', 'center', 'right')) not valid;
 
+-- How a work is read: in episodes, as a complete book with pages, or as one short piece
+alter table novels add column if not exists format text not null default 'serial';
+alter table novels drop constraint if exists novels_format_check;
+alter table novels add constraint novels_format_check
+  check (format in ('serial', 'book', 'short')) not valid;
+
 alter table readers drop constraint if exists readers_limits;
 alter table readers add constraint readers_limits
   check (char_length(device_id) between 16 and 64 and char_length(btrim(username)) between 1 and 40) not valid;
@@ -118,6 +124,7 @@ alter table reading_progress add constraint reading_progress_limits
 create index if not exists episodes_novel_order_idx on episodes (novel_id, "order");
 create index if not exists favorites_novel_idx on favorites (novel_id);
 create index if not exists ratings_novel_idx on ratings (novel_id);
+create index if not exists notifications_recent_idx on notifications (created_at desc);
 create index if not exists reading_progress_episode_idx on reading_progress (episode_id);
 create index if not exists reading_progress_device_recent_idx on reading_progress (device_id, last_read_at desc);
 
@@ -232,6 +239,21 @@ group by novel_id;
 revoke all on novel_rating_summaries from anon, authenticated;
 grant select on novel_rating_summaries to anon, authenticated;
 
+-- How many readers each published work has, for "most read" on Home. Only the totals
+-- are public, so this also runs with its owner's rights.
+create or replace view novel_read_counts as
+select
+  n.id as novel_id,
+  n.format,
+  count(distinct p.device_id)::integer as readers
+from novels n
+join episodes e on e.novel_id = n.id
+join reading_progress p on p.episode_id = e.id and p.progress_percent > 0
+where n.status = 'published'
+group by n.id;
+revoke all on novel_read_counts from anon, authenticated;
+grant select on novel_read_counts to anon, authenticated;
+
 -- RLS policies checking x-device-id header or admin
 drop policy if exists "Anyone can manage reader profile" on readers;
 drop policy if exists "Anyone can manage their own reader profile" on readers;
@@ -285,14 +307,80 @@ create policy "Device-scoped ratings" on ratings
     or (select is_admin())
   );
 
--- Notifications: Public can view notifications, admin can insert
+-- Notifications: Public can view those about works that are still published
 drop policy if exists "Public can view notifications" on notifications;
 create policy "Public can view notifications" on notifications
-  for select using (true);
+  for select using (
+    related_novel_id is null
+    or exists (
+      select 1 from novels
+      where novels.id = notifications.related_novel_id and novels.status = 'published'
+    )
+    or (select is_admin())
+  );
 
 drop policy if exists "Admin can insert notifications" on notifications;
 create policy "Admin can insert notifications" on notifications
   for insert with check ((select is_admin()));
+
+-- Publishing something writes its notification, once: hiding a work and publishing it
+-- again does not announce it twice. Only the triggers below can run these.
+create or replace function notify_novel_published()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.status = 'published'
+    and not exists (
+      select 1 from public.notifications
+      where trigger_type = 'new_novel' and related_novel_id = new.id
+    )
+  then
+    insert into public.notifications (title, message, trigger_type, related_novel_id)
+    values (new.title, new.author, 'new_novel', new.id);
+  end if;
+  return new;
+end;
+$$;
+
+-- Episodes of a serial only: chapters of a book and short pieces come out as one work
+create or replace function notify_episode_published()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  novel_title text;
+begin
+  if new.status = 'published' then
+    select title into novel_title from public.novels
+    where id = new.novel_id and status = 'published' and format = 'serial';
+    if found and not exists (
+      select 1 from public.notifications
+      where trigger_type = 'new_episode' and related_episode_id = new.id
+    ) then
+      insert into public.notifications (title, message, trigger_type, related_novel_id, related_episode_id)
+      values (novel_title, new.title, 'new_episode', new.novel_id, new.id);
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function notify_novel_published() from public, anon, authenticated;
+revoke execute on function notify_episode_published() from public, anon, authenticated;
+
+drop trigger if exists notify_published_insert on novels;
+create trigger notify_published_insert after insert on novels
+  for each row execute function notify_novel_published();
+drop trigger if exists notify_published_update on novels;
+create trigger notify_published_update after update of status on novels
+  for each row when (old.status is distinct from new.status) execute function notify_novel_published();
+drop trigger if exists notify_published_insert on episodes;
+create trigger notify_published_insert after insert on episodes
+  for each row execute function notify_episode_published();
+drop trigger if exists notify_published_update on episodes;
+create trigger notify_published_update after update of status on episodes
+  for each row when (old.status is distinct from new.status) execute function notify_episode_published();
 
 -- Storage: novel cover images.
 -- The bucket is public so covers render for every reader without signing URLs;

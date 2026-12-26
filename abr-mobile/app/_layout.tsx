@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import {
   useFonts,
   NotoNastaliqUrdu_400Regular,
@@ -14,9 +14,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BRAND_NAVY } from '../src/brand/Logo';
 import { LanguageProvider, useLanguage } from '../src/i18n/LanguageProvider';
 import { LaunchAnimation } from '../src/launch/LaunchAnimation';
 import { LaunchContext } from '../src/launch/LaunchContext';
+import { RewardsProvider } from '../src/rewards/RewardsProvider';
+import { RewardToast } from '../src/rewards/RewardToast';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { TourProvider } from '../src/tour/TourProvider';
 
@@ -53,7 +56,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <AppShell />
+        <RewardsProvider>
+          <AppShell />
+        </RewardsProvider>
       </LanguageProvider>
     </ThemeProvider>
   );
@@ -64,6 +69,8 @@ function AppShell() {
   const { isRTL } = useLanguage();
   const insets = useSafeAreaInsets();
   const [launchDone, setLaunchDone] = useState(false);
+  // The navy bar over the main tabs continues behind the status bar
+  const inTabs = useSegments()[0] === '(tabs)';
   const finishLaunch = useCallback(() => setLaunchDone(true), []);
 
   // The start animation is on screen by now and continues from the system splash
@@ -77,7 +84,7 @@ function AppShell() {
         <TourProvider>
           {/* Android draws apps edge to edge, so keep clear of the status bar here once.
               Each screen handles the bottom inset itself. */}
-          <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.background }}>
+          <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: inTabs ? BRAND_NAVY : theme.background }}>
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -86,8 +93,9 @@ function AppShell() {
             />
           </View>
         </TourProvider>
+        <RewardToast />
         {!launchDone && <LaunchAnimation onDone={finishLaunch} />}
-        <StatusBar style={isDark || !launchDone ? 'light' : 'dark'} />
+        <StatusBar style={isDark || inTabs || !launchDone ? 'light' : 'dark'} />
       </View>
     </LaunchContext.Provider>
   );

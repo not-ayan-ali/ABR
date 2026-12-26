@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Languages, LucideIcon, Palette, PenLine } from 'lucide-react-native';
+import { Languages, LucideIcon, Palette } from 'lucide-react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Logo } from '../src/brand/Logo';
 import { Button } from '../src/components/Button';
 import { Choices } from '../src/components/Choices';
 import { T } from '../src/components/T';
@@ -60,8 +61,8 @@ export default function Onboarding() {
     }
   };
 
-  const headings: Record<(typeof STEPS)[number], { icon: LucideIcon; title: string; hint: string }> = {
-    name: { icon: PenLine, title: s.onboarding.nameTitle, hint: s.onboarding.nameHint },
+  const headings: Record<(typeof STEPS)[number], { icon: LucideIcon | null; title: string; hint: string }> = {
+    name: { icon: null, title: s.onboarding.nameTitle, hint: s.onboarding.nameHint }, // shows the logo instead
     language: { icon: Languages, title: s.onboarding.languageTitle, hint: s.onboarding.languageHint },
     theme: { icon: Palette, title: s.onboarding.themeTitle, hint: s.onboarding.themeHint },
   };
@@ -85,9 +86,15 @@ export default function Onboarding() {
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Animated.View key={step} entering={FadeInDown.duration(400)}>
-          <View style={[styles.icon, { backgroundColor: theme.accentSoft }]}>
-            <Icon size={34} color={theme.accentText} strokeWidth={1.5} />
-          </View>
+          {Icon ? (
+            <View style={[styles.icon, { backgroundColor: theme.accentSoft }]}>
+              <Icon size={34} color={theme.accentText} strokeWidth={1.5} />
+            </View>
+          ) : (
+            <View style={styles.logo}>
+              <Logo width={190} />
+            </View>
+          )}
           <T variant="title" align="center">
             {title}
           </T>
@@ -187,6 +194,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
+  logo: { alignItems: 'center', marginBottom: 28 },
   secondLanguage: { marginTop: 4 },
   hint: { marginTop: 8, marginBottom: 28 },
   input: { minHeight: 64, paddingHorizontal: 18, paddingVertical: 0, borderRadius: radius.md, borderWidth: 1, textAlign: 'center' },

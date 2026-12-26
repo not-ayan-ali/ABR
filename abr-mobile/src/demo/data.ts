@@ -1,9 +1,11 @@
 import { Image, ImageSourcePropType } from 'react-native';
+import type { Novel, TextAlignment } from '../types';
+import { BOOK_CHAPTERS, SHORT_WRITINGS } from './texts';
 
 // Sample content for the preview build. The stories are made up for this purpose.
 const cover = (source: ImageSourcePropType) => Image.resolveAssetSource(source).uri;
 
-const novel = (n: number, title: string, author: string, category: string, image: ImageSourcePropType, synopsis: string) => ({
+const novel = (n: number, title: string, author: string, category: string, image: ImageSourcePropType, synopsis: string): Novel => ({
   id: `novel-${n}`,
   title,
   author,
@@ -11,11 +13,12 @@ const novel = (n: number, title: string, author: string, category: string, image
   synopsis,
   cover_image_url: cover(image),
   age_rating: '13+',
+  format: 'serial',
   status: 'published',
   created_at: `2026-12-${20 - n}T09:00:00Z`,
 });
 
-export const novels = [
+const serials = [
   novel(1, 'دھند کے اُس پار', 'نمونہ مصنف', 'Mystery', require('../../assets/demo/cover1.jpg'),
     'پہاڑی قصبے میں ہر سردی ایک رات ایسی آتی ہے جب دھند گھروں کی دہلیز تک پہنچ جاتی ہے۔ اس بار دھند چھٹی تو ڈاک خانے کی میز پر ایک خط پڑا تھا جس پر کل کی تاریخ درج تھی۔'),
   novel(2, 'چائے، بارش اور تم', 'نمونہ مصنف', 'Romance', require('../../assets/demo/cover2.jpg'),
@@ -25,6 +28,28 @@ export const novels = [
   novel(4, 'ستاروں کا نقشہ', 'نمونہ مصنف', 'Fantasy', require('../../assets/demo/cover4.jpg'),
     'ایک ایسی دنیا جہاں ہر بچہ اپنے ستارے کے ساتھ پیدا ہوتا ہے، اور ایک لڑکی جس کے حصے کا آسمان خالی ہے۔'),
 ];
+
+const book: Novel = {
+  ...novel(5, 'آخری چراغ', 'نمونہ مصنف', 'Drama', require('../../assets/demo/cover5.jpg'),
+    'دریا کنارے ایک پرانا مینار، جس کا چراغ تین نسلوں سے ایک ہی گھرانا جلاتا آیا ہے۔ یہ پوری کتاب ایک ساتھ، صفحہ بہ صفحہ پڑھی جا سکتی ہے۔'),
+  format: 'book',
+  created_at: '2026-12-24T09:00:00Z',
+};
+
+const shorts: Novel[] = SHORT_WRITINGS.map(({ title, category, synopsis }, index) => ({
+  id: `short-${index + 1}`,
+  title,
+  author: 'نمونہ مصنف',
+  category,
+  synopsis,
+  cover_image_url: null,
+  age_rating: null,
+  format: 'short',
+  status: 'published',
+  created_at: `2026-12-2${3 - index}T09:00:00Z`,
+}));
+
+export const novels: Novel[] = [book, ...serials, ...shorts];
 
 const LONG_BODY = [
   'صبح ابھی پوری طرح نہیں جاگی تھی۔ کھڑکی کے شیشے پر اوس کی باریک لکیریں تھیں اور گلی میں صرف دودھ والے کی سائیکل کی گھنٹی سنائی دے رہی تھی۔ حمزہ نے کمبل ایک طرف کیا اور دیر تک چھت کو دیکھتا رہا، جیسے رات کا ادھورا خواب وہیں کہیں لٹکا ہوا ہو۔',
@@ -41,18 +66,38 @@ const LONG_BODY = [
 
 const SHORT_BODY = 'یہ ایک مختصر قسط ہے جو پوری ایک ہی اسکرین پر آ جاتی ہے۔ ایسی قسط کھلتے ہی ’’پڑھ لیا‘‘ شمار ہوتی ہے۔';
 
-export const episodes = novels.flatMap((parent, index) =>
-  [1, 2, 3, 4].slice(0, 4 - (index % 2)).map((order) => ({
-    id: `${parent.id}-episode-${order}`,
-    novel_id: parent.id,
-    title: `قسط نمبر ${order}`,
-    order,
-    body: order === 3 ? SHORT_BODY : LONG_BODY,
-    text_align: 'right',
-    status: 'published',
-    published_at: `2026-12-0${order}T09:00:00Z`,
-  }))
+const episodeOf = (parent: Novel, order: number, title: string, body: string, align: TextAlignment) => ({
+  id: `${parent.id}-episode-${order}`,
+  novel_id: parent.id,
+  title,
+  order,
+  body,
+  text_align: align,
+  status: 'published',
+  published_at: `2026-12-0${order}T09:00:00Z`,
+});
+
+const serialEpisodes = serials.flatMap((parent, index) =>
+  [1, 2, 3, 4]
+    .slice(0, 4 - (index % 2))
+    .map((order) => episodeOf(parent, order, `قسط نمبر ${order}`, order === 3 ? SHORT_BODY : LONG_BODY, 'right'))
 );
+
+export const episodes = [
+  ...serialEpisodes,
+  ...BOOK_CHAPTERS.map(({ title, body }, index) => episodeOf(book, index + 1, title, body, 'right')),
+  ...SHORT_WRITINGS.map(({ title, body, align }, index) => episodeOf(shorts[index], 1, title, body, align)),
+];
+
+export const notifications = [
+  { id: 'notice-1', trigger_type: 'new_novel', related_novel_id: 'novel-5', related_episode_id: null, created_at: '2026-12-24T09:00:00Z' },
+  { id: 'notice-2', trigger_type: 'new_novel', related_novel_id: 'short-1', related_episode_id: null, created_at: '2026-12-23T09:00:00Z' },
+  { id: 'notice-3', trigger_type: 'new_episode', related_novel_id: 'novel-1', related_episode_id: 'novel-1-episode-4', created_at: '2026-12-21T09:00:00Z' },
+  { id: 'notice-4', trigger_type: 'new_novel', related_novel_id: 'novel-1', related_episode_id: null, created_at: '2026-12-19T09:00:00Z' },
+];
+
+/** Imaginary other readers of each novel. */
+export const otherReaders: Record<string, number> = { 'novel-1': 212, 'novel-2': 648, 'novel-3': 175, 'novel-4': 96 };
 
 /** Ratings from imaginary other readers, as [sum, count]. */
 export const otherRatings: Record<string, [number, number]> = {

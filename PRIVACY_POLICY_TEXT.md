@@ -14,7 +14,7 @@ ABR does not require an account, email address or password. We do not show ads a
 - **Device identifier.** A unique ID created for your device or app installation. It lets us keep your favorites, reading progress and ratings linked to your device without a login.
 - **Reading activity.** The novels you add to favorites, the episodes you read, how far you read (percentage and position), and when you last read.
 - **Ratings.** The 1 to 5 rating you give a novel, and when you gave it.
-- **Settings stored only on your device.** Your theme, reading text size and your name.
+- **Settings stored only on your device.** Your language, theme, reading text size, your name, and your reading points and streak.
 - **Technical information.** When the app connects to our servers, our hosting provider may process technical information such as your IP address in standard server logs.
 
 We do **not** collect your email address, phone number, address, location, contacts, photos or files, camera or microphone data, payment information, or advertising ID.

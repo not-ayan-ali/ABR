@@ -1,10 +1,12 @@
 import { getDeviceId } from './deviceId';
 import { progressSaved } from './progress';
 import { supabase } from './supabase';
+import type { NovelFormat } from '../types';
 
 export interface HistoryItem {
   novelId: string;
   novelTitle: string;
+  format: NovelFormat;
   coverUrl: string | null;
   episodeId: string;
   episodeTitle: string;
@@ -16,7 +18,7 @@ export const fetchReadingHistory = async (): Promise<HistoryItem[]> => {
   await progressSaved();
   const { data, error } = await supabase
     .from('reading_progress')
-    .select('progress_percent, episodes(id, title, novels(id, title, cover_image_url))')
+    .select('progress_percent, episodes(id, title, novels(id, title, format, cover_image_url))')
     .eq('device_id', await getDeviceId())
     .order('last_read_at', { ascending: false })
     .limit(200);
@@ -30,6 +32,7 @@ export const fetchReadingHistory = async (): Promise<HistoryItem[]> => {
     byNovel.set(novel.id, {
       novelId: novel.id,
       novelTitle: novel.title,
+      format: novel.format,
       coverUrl: novel.cover_image_url,
       episodeId: row.episodes.id,
       episodeTitle: row.episodes.title,

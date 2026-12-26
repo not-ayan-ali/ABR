@@ -61,9 +61,11 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 - New look: rounded corners, start animation, blurred cover backdrops.
 - English interface, onboarding (name, language, theme), guided tour, and Home on the left of the bottom bar.
 
+- Later additions: the ABR logo and top bar, a notifications page, most read and newest novels sliding on Home, short writings, the writer's page, points and streaks, and complete books with turning pages.
+
 ## How it was checked
 - Admin: production build, lint and dependency audit. Mobile: type check, Android bundle and generated Android project.
-- Database: 27 access checks on a real PostgreSQL 16, plus an upgrade from the old schema with data in it.
+- Database: 34 access checks on a real PostgreSQL 16, plus an upgrade from the old schema with data in it.
 - Both apps: walked through in a browser against a simulated backend, including offline.
 - Every screen in both languages, both themes and five phone sizes, with a check that reproduces how Android cuts off text.
 - Every main screen on an Android 14 emulator at 120% and 150% text size.
@@ -75,7 +77,7 @@ Compared the code with `README.md`, the PRD and `instructions.md`. The plan mark
 1. Re-run `supabase/schema.sql`, then add the writer to `admins` (README, Supabase Setup, step 4). Until then the admin panel refuses everyone.
 2. Switch off public sign-ups in Supabase.
 3. Deploy `abr-admin` and `abr-website`, then set `EXPO_PUBLIC_PRIVACY_POLICY_URL`.
-4. Create the Expo and Google Play accounts ($25), and the store listing.
+4. Create the Expo account and build the public APK for the website (README). Google Play ($25) and the store listing come later.
 
 **Known limits**
 - The mobile build tools still have advisories with no safe fix yet. Check again when Expo updates.

@@ -1,6 +1,9 @@
 import { getDeviceId } from './deviceId';
 import { supabase } from './supabase';
 
+/** From here on something counts as read to the end. */
+export const FINISHED_PERCENT = 95;
+
 let latestSave: Promise<void> = Promise.resolve();
 
 /**
@@ -9,7 +12,8 @@ let latestSave: Promise<void> = Promise.resolve();
  */
 export const progressSaved = () => latestSave;
 
-export const saveReadingProgress = (episodeId: string, percent: number, scrollY: number) => {
+/** `place` is the scroll offset, or for complete books the character the page starts at. */
+export const saveReadingProgress = (episodeId: string, percent: number, place: number) => {
   const save = async () => {
     try {
       await supabase.from('reading_progress').upsert(
@@ -17,7 +21,7 @@ export const saveReadingProgress = (episodeId: string, percent: number, scrollY:
           device_id: await getDeviceId(),
           episode_id: episodeId,
           progress_percent: percent,
-          scroll_position: Math.max(0, Math.round(scrollY)),
+          scroll_position: Math.max(0, Math.round(place)),
           last_read_at: new Date().toISOString(),
         },
         { onConflict: 'device_id,episode_id' }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ABR: اردو ناول، قسط وار</title>
-  <meta name="description" content="ABR اردو ناول قسط وار پڑھنے کی مفت اینڈرائیڈ ایپ ہے۔ کوئی اکاؤنٹ نہیں، کوئی اشتہار نہیں۔">
+  <title>ABR: ناول، شاعری اور تحریریں</title>
+  <meta name="description" content="ABR اردو ناول، شاعری اور مختصر تحریریں پڑھنے کی مفت اینڈرائیڈ ایپ ہے۔ کوئی اکاؤنٹ نہیں، کوئی اشتہار نہیں۔">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +15,7 @@
     body { margin: 0; background: var(--bg); color: var(--text); font: 400 18px/2.1 'Noto Nastaliq Urdu', serif; }
     main, footer { max-width: 960px; margin: 0 auto; padding: 0 24px; }
     .hero { padding: 72px 0 56px; text-align: center; }
-    .hero img { width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 6px; }
+    .hero img { width: 180px; height: 180px; border-radius: 32px; }
     h1 { margin: 24px 0 8px; color: var(--gold); font-size: clamp(32px, 6vw, 48px); line-height: 2; }
     .hero p { max-width: 560px; margin: 0 auto 32px; color: var(--muted); }
     .cta { display: inline-block; padding: 8px 32px; border: 1px solid var(--gold); border-radius: 4px; background: var(--gold); color: #412d00; font-weight: 700; text-decoration: none; }
@@ -24,6 +24,16 @@
     .features section { padding: 16px 24px 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
     h2 { margin: 0; color: var(--gold); font-size: 22px; line-height: 2.2; }
     .features p { margin: 0; color: var(--muted); font-size: 16px; }
+    .writer { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 32px; margin-bottom: 64px; padding: 32px 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); }
+    .writer img { width: 200px; border: 2px solid var(--gold); border-radius: 24px; }
+    .writer div { flex: 1 1 340px; }
+    .writer p { margin: 0 0 8px; color: var(--muted); font-size: 16px; }
+    .writer .role { color: var(--gold); }
+    .writer summary { color: var(--gold); cursor: pointer; font-size: 16px; }
+    .writer h3 { margin: 8px 0 0; color: var(--gold); font-size: 19px; }
+    .writer blockquote { margin: 16px 0; padding: 8px 20px; border: 1px solid var(--gold); border-radius: 16px; color: var(--gold); font-size: 17px; text-align: center; }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .links a { padding: 2px 22px; border: 1px solid var(--gold); border-radius: 999px; color: var(--gold); text-decoration: none; font-size: 15px; }
     footer { padding-top: 24px; padding-bottom: 32px; border-top: 1px solid var(--line); text-align: center; font-size: 15px; }
     footer a { color: var(--gold); }
   </style>
@@ -32,11 +42,12 @@
   <main>
     <div class="hero">
       <img src="logo.png" alt="ABR">
-      <h1>اردو ناول، قسط وار</h1>
+      <h1>ناول، شاعری اور تحریریں</h1>
       <p>نستعلیق میں لکھے ناول، آپ کی جیب میں۔ ایپ کھولیں، اپنا نام لکھیں اور پڑھنا شروع کریں۔</p>
-      <!-- Once the app is live, replace this span with:
-           <a class="cta" href="https://play.google.com/store/apps/details?id=com.abr.novelreader">گوگل پلے سے حاصل کریں</a> -->
-      <span class="cta soon">جلد آ رہا ہے، گوگل پلے پر</span>
+      <!-- Once the public APK is built (README, "The APK for the website"), put it next to
+           this page as abr.apk and replace this span with:
+           <a class="cta" href="abr.apk" download>اینڈرائیڈ ایپ ڈاؤن لوڈ کریں</a> -->
+      <span class="cta soon">اینڈرائیڈ ایپ جلد یہاں دستیاب ہوگی</span>
     </div>
     <div class="features">
       <section><h2>کوئی اکاؤنٹ نہیں</h2><p>نہ ای میل، نہ پاس ورڈ۔ صرف ایک نام جو آپ خود چنتے ہیں۔</p></section>
@@ -45,6 +56,31 @@
       <section><h2>پسندیدہ اور ریٹنگ</h2><p>ناول محفوظ کریں اور ایک سے پانچ ستارے دیں۔</p></section>
       <section><h2>اشتہارات کے بغیر</h2><p>پڑھنے کے دوران کوئی رکاوٹ نہیں۔</p></section>
     </div>
+    <section class="writer">
+      <img src="writer.jpg" alt="احسن بن رمضان">
+      <div>
+        <h2>احسن بن رمضان</h2>
+        <p class="role">اردو ناول نگار و قلم کار</p>
+        <p>احسن بن رمضان اردو ادب سے وابستہ ایک نوجوان ناول نگار اور قلم کار ہیں، جنہوں نے 2019ء میں اپنے ادبی سفر کا آغاز کیا۔ تحریر سے وابستگی اور تخلیقی اظہار کے شوق نے انہیں ناول نگاری کی جانب راغب کیا، جہاں انہوں نے انسانی جذبات، معاشرتی رویوں، نفسیاتی کیفیات اور زندگی کے مختلف پہلوؤں کو اپنی کہانیوں کا موضوع بنایا۔</p>
+        <p>ان کے نزدیک ادب محض الفاظ کی ترتیب یا واقعات کی منظرکشی کا نام نہیں، بلکہ انسانی احساسات، تجربات اور مشاہدات کو ایک بامعنی انداز میں پیش کرنے کا ذریعہ ہے۔ ان کی تحریری دلچسپی کا دائرہ کسی ایک موضوع تک محدود نہیں۔ محبت، نفرت، وفا، بے وفائی، انتقام، جرائم، رشتوں کی پیچیدگیاں اور انسانی نفسیات جیسے موضوعات ان کے تخلیقی رجحانات کا حصہ ہیں۔</p>
+        <details>
+          <summary>مکمل تعارف پڑھیں</summary>
+          <p>احسن بن رمضان کے تحریری مزاج میں رومانوی ادب کے ساتھ سسپنس، مسٹری، کرائم اور تھرلر کو بھی نمایاں اہمیت حاصل ہے۔ وہ ایسی کہانیوں میں دل چسپی رکھتے ہیں جن میں کرداروں کی اپنی ایک الگ شخصیت ہو، واقعات کے پیچھے کوئی مقصد پوشیدہ ہو اور کہانی کا ہر موڑ قاری کے لیے ایک نیا سوال پیدا کرے۔ ان کے نزدیک ایک کامیاب ناول وہ ہے جو قاری کو صرف آغاز سے انجام تک نہ لے جائے بلکہ اختتام کے بعد بھی اس کے ذہن میں اپنی جگہ برقرار رکھے۔</p>
+          <p>ناول نگاری کے ساتھ اردو ادب کو جدید ڈیجیٹل ذرائع سے ہم آہنگ کرنے میں بھی ان کی دل چسپی رہی ہے۔ اسی تخلیقی سوچ کے تحت انہوں نے ABR کے نام سے ایک ایپ تیار کی، جس کے ذریعے اپنے ادبی کام کو قارئین تک پہنچانے اور مطالعے کے لیے ایک ڈیجیٹل پلیٹ فارم فراہم کرنے کی کوشش کی ہے۔ ان کے لیے یہ ایپ محض ایک تکنیکی منصوبہ نہیں بلکہ ادب سے اپنی وابستگی کو ایک نئے انداز میں آگے بڑھانے کی کاوش بھی ہے۔</p>
+          <h3>تصانیف</h3>
+          <p>ان کے ادبی سفر میں دو ناول نمایاں حیثیت رکھتے ہیں۔ پہلا ناول ’’محبت ہے تم سے‘‘ رومانوی جذبات، اغوا، سسپنس اور پراسرار واقعات پر مبنی ہے، جبکہ دوسرا ناول ’’قاتل محبوبہ‘‘ محبت، قتل، جرائم اور نفسیاتی کشمکش کے گرد تشکیل پاتا ہے۔ دونوں ناول موضوع اور کہانی کے اعتبار سے الگ شناخت رکھتے ہیں اور ان کے تخلیقی رجحانات کی عکاسی کرتے ہیں۔</p>
+          <p>احسن بن رمضان کے نزدیک ناول نگاری ایک مسلسل سیکھنے اور تخلیق کرنے کا عمل ہے۔ وہ کرداروں کی نفسیات، مکالموں کی معنویت، واقعات کی ترتیب اور کہانی کے مجموعی تاثر کو خصوصی اہمیت دیتے ہیں۔ ان کی کوشش ہے کہ ہر نئی تحریر اپنے موضوع اور انداز کے اعتبار سے ایک الگ شناخت رکھے اور قارئین کو مطالعے کا ایک نیا تجربہ فراہم کرے۔</p>
+          <p>ان کا ادبی سفر ابھی جاری ہے اور وہ اردو ادب میں اپنی ایک مستقل شناخت قائم کرنے کے خواہاں ہیں۔ ان کی دلچسپی صرف مخصوص موضوعات تک محدود رہنے کے بجائے مختلف النوع کہانیوں اور انسانی زندگی کے متنوع پہلوؤں کو قلم بند کرنے میں ہے۔ وہ اس بات پر یقین رکھتے ہیں کہ ایک قلم کار کی اصل پہچان اس کے الفاظ سے نہیں بلکہ ان اثرات سے بنتی ہے جو اس کی تحریریں قارئین کے ذہنوں اور دلوں میں چھوڑ جاتی ہیں۔</p>
+          <blockquote>’’میں ایسی کہانیاں تخلیق کرنا چاہتا ہوں جن کے کردار صفحات سے آگے بھی زندہ رہیں، جن کے واقعات قاری کو سوچنے پر مجبور کریں اور جنہیں پڑھنے کے بعد کہانی ختم ہو جائے، مگر اس کا احساس باقی رہے۔‘‘</blockquote>
+          <p>احسن بن رمضان (الف)<br>اردو ناول نگار و قلم کار<br>آغازِ ادبی سفر: 2019ء<br>ڈیجیٹل منصوبہ: ABR ایپ</p>
+        </details>
+        <div class="links">
+          <a href="https://whatsapp.com/channel/0029VbDWjFG84OmCr62JgW2h">واٹس ایپ چینل</a>
+          <a href="https://www.facebook.com/share/158t8rxZiYP/">فیس بک</a>
+          <a href="mailto:ahsanbinramzan.pk@gmail.com">ای میل</a>
+        </div>
+      </div>
+    </section>
   </main>
   <footer><a href="privacy.html">پرائیویسی پالیسی</a></footer>
 </body>

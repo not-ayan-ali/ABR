@@ -9,18 +9,17 @@ import { Tappable } from '../../../src/components/Tappable';
 import { TopBar } from '../../../src/components/TopBar';
 import { useLanguage } from '../../../src/i18n/LanguageProvider';
 import { getDeviceId } from '../../../src/lib/deviceId';
-import { progressSaved } from '../../../src/lib/progress';
+import { FINISHED_PERCENT, progressSaved } from '../../../src/lib/progress';
 import { supabase } from '../../../src/lib/supabase';
 import { radius, SCREEN_PADDING } from '../../../src/theme/layout';
 import { useTheme } from '../../../src/theme/ThemeProvider';
 import type { EpisodeSummary } from '../../../src/types';
 
-const READ_THRESHOLD_PERCENT = 95;
-
 export default function EpisodesList() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [episodes, setEpisodes] = useState<EpisodeSummary[]>([]);
   const [readEpisodeIds, setReadEpisodeIds] = useState<Set<string>>(new Set());
+  const [isBook, setIsBook] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const { theme } = useTheme();
@@ -31,7 +30,8 @@ export default function EpisodesList() {
   const load = useCallback(async () => {
     try {
       await progressSaved();
-      const [episodesResult, finished] = await Promise.all([
+      const [novelResult, episodesResult, finished] = await Promise.all([
+        supabase.from('novels').select('format').eq('id', id).single(),
         supabase
           .from('episodes')
           .select('id, title, order, published_at')
@@ -43,10 +43,12 @@ export default function EpisodesList() {
           .select('episode_id, episodes!inner(novel_id)')
           .eq('device_id', await getDeviceId())
           .eq('episodes.novel_id', id)
-          .gte('progress_percent', READ_THRESHOLD_PERCENT),
+          .gte('progress_percent', FINISHED_PERCENT),
       ]);
+      if (novelResult.error) throw novelResult.error;
       if (episodesResult.error) throw episodesResult.error;
       if (finished.error) throw finished.error;
+      setIsBook(novelResult.data.format === 'book');
       setEpisodes(episodesResult.data as EpisodeSummary[]);
       setReadEpisodeIds(new Set(finished.data.map((row) => row.episode_id as string)));
       setError(false);
@@ -87,7 +89,7 @@ export default function EpisodesList() {
           return (
             <Tappable
               style={[styles.item, { borderColor: theme.outlineVariant, backgroundColor: theme.surfaceContainer }]}
-              onPress={() => router.push(`/read/${item.id}`)}
+              onPress={() => router.push(isBook ? `/read/${item.id}?from=start` : `/read/${item.id}`)}
             >
               <View style={[styles.number, { backgroundColor: isRead ? theme.secondary : theme.accentSoft }]}>
                 {isRead ? (
@@ -117,7 +119,7 @@ export default function EpisodesList() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <TopBar title={s.novel.allEpisodes} />
+      <TopBar title={isBook ? s.novel.allChapters : s.novel.allEpisodes} />
       {renderList()}
     </View>
   );

@@ -1,7 +1,7 @@
 # CONTEXT.md — ABR Project Context
 
 ## 1. Overview & Audience
-- **What ABR is:** A serialized Urdu novel reading and publishing platform.
+- **What ABR is:** An Urdu reading and publishing platform for novels (in episodes or as complete books), poetry and short writings.
 - **Audience:**
   - **Readers:** Urdu novel enthusiasts using the mobile app (`abr-mobile`). No email/password login is required; readers are identified entirely by a stable device ID, with a display name captured once on first launch.
   - **Writer/Publisher:** A single content author using the admin web dashboard (`abr-admin`) protected by Supabase Auth to publish novels and episodes and monitor analytics.
@@ -12,11 +12,15 @@
   - The interface is in Urdu (default) or English, chosen in onboarding or Settings. The novels stay in Urdu. The bottom bar starts with Home on the left in both languages.
   - Episode order is automatic (by creation/publish order) — no manual reordering in v1.
   - Reader ratings are editable (one rating per device per novel, upserted on subsequent submissions).
+  - A work has a type (`novels.format`): `serial` is read in episodes, `book` is a complete book with turning pages (its episodes are the chapters), and `short` is one short piece, listed under Short Writings on Home.
+  - Home's main spot slides between the most read novel (distinct readers, from the `novel_read_counts` view) and the newest one.
+  - Points, levels and the daily streak are kept only on the phone (`src/rewards/`): 5 points per reading day, 10 per finished episode, chapter or writing, 50 for every seventh day in a row. The top of the six levels, اہلِ ادب, takes 12,000 points.
+  - The writer's introduction and links (WhatsApp channel, Facebook, Gmail) are in `src/i18n/strings.ts` and `src/lib/writer.ts`.
   - Theme switching supports both Dark mode (default navy) and Light mode ("book paper" warm cream), controllable via Settings and defaulting to system theme.
 - **Non-Goals (v1):**
   - No payments or paywalls.
   - No comments or threaded discussions (ratings/reviews only).
-  - No push notifications infrastructure or sending logic (Notification table exists in DB for schema completeness, but no runtime delivery).
+  - No push notifications. The bell in the top bar lists what has been published, from the `notifications` table, which database triggers fill.
   - Single writer only (no multi-author support).
 
 ## 3. Tech Stack & Architecture
@@ -42,8 +46,10 @@
   - Motion is short and quiet: the start animation, buttons that sink slightly, lists that fade in.
   - Thin line icons (Material Symbols Outlined weight 1-1.5px), filled only when toggled active.
 
+- **Logo:** traced from the owner's artwork into `abr-mobile/src/brand/logoPaths.ts`. The navy bar with the gold ABR letters stays above all four tabs.
+
 ## 5. Data Model Summary (Supabase)
-- `novels`: id, title, author, synopsis, cover_image_url, category, age_rating, status, created_at, updated_at
+- `novels`: id, title, author, synopsis, cover_image_url, category, age_rating, format, status, created_at, updated_at
 - `admins`: user_id, created_at (who may manage content; being signed in is not enough)
 - `episodes`: id, novel_id, title, "order", body, text_align, status, published_at, created_at, updated_at
 - `favorites`: id, device_id, novel_id, created_at (unique constraint on device_id + novel_id)
